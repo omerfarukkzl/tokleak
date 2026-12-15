@@ -5,6 +5,8 @@ pattern view that turns 2,000 findings into the 5 changes worth making.
 
 Ordered by dependency; each task is one PR with its own tests.
 
+> **Update:** tasks 1–3 shipped as **v0.2.0** so fixes reach users sooner. Tasks 4–5 (Codex adapter, `dead-tools` spike) move to v0.3. From here on, release every one or two features.
+
 ## 1. Pattern view (`--group`), no new data needed
 
 Real-world run (589 sessions) produced 2,006 findings; the top 8 were the same two files

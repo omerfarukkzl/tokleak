@@ -6,7 +6,7 @@ import type { Session } from './model';
 import { DEFAULT_PRICES, PriceBook, type Price } from './pricing';
 import { renderTerminal } from './report/terminal';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 const HELP = `tokleak ${VERSION}: find out why your coding agent burned tokens
 
