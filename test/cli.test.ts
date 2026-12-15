@@ -36,7 +36,13 @@ describe('cli', () => {
     expect(c.io.stdout).toContain('carry');
     expect(c.io.stdout).toContain('Bash: npm test');
     expect(c.io.stdout).toContain('What to change');
+    expect(c.io.stdout).toMatch(/Top \d+ of \d+ patterns/);
     expect(c.io.stderr).toBe('');
+
+    const flat = capture('/work/demo');
+    await main(['--claude-dir', root, '--flat'], flat.handle);
+    expect(flat.io.stdout).toMatch(/Top \d+ of \d+ findings/);
+    expect(flat.io.stdout).not.toContain('--flat to list');
   });
 
   it('falls back to all projects and emits JSON', async () => {
@@ -46,6 +52,7 @@ describe('cli', () => {
     expect(c.io.stderr).toContain('showing all projects');
     const report = JSON.parse(c.io.stdout);
     expect(report.version).toBe(VERSION);
+    expect(report.patterns[0]).toMatchObject({ pattern: 'Bash: npm test' });
     expect(report.totals.sessions).toBe(1);
     expect(report.findings.map((f: { detector: string }) => f.detector).sort()).toEqual(['carry', 'huge-output']);
   });

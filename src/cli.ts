@@ -17,7 +17,8 @@ Options
   --all              analyze every project, not just the current directory
   --since <dur>      only sessions active within this window (default 7d; e.g. 24h, 30d)
   --session <file>   analyze one transcript file (repeatable)
-  --top <n>          findings to show (default 10)
+  --top <n>          patterns (or findings with --flat) to show (default 10)
+  --flat             list individual findings instead of grouping them by pattern
   --detectors <ids>  comma-separated subset of: ${Object.keys(DETECTORS).join(', ')}
   --no-subagents     ignore subagent transcripts
   --json             print the full report as JSON
@@ -75,6 +76,7 @@ export async function main(argv = process.argv.slice(2), io: Io = defaultIo()): 
       detectors: { type: 'string' },
       'no-subagents': { type: 'boolean', default: false },
       json: { type: 'boolean', default: false },
+      flat: { type: 'boolean', default: false },
       pricing: { type: 'string' },
       'claude-dir': { type: 'string' },
       version: { type: 'boolean', short: 'v', default: false },
@@ -119,6 +121,6 @@ export async function main(argv = process.argv.slice(2), io: Io = defaultIo()): 
   });
 
   if (values.json) io.out(`${JSON.stringify({ version: VERSION, ...report }, null, 2)}\n`);
-  else io.out(renderTerminal(report, { color: io.color, top: Math.max(1, Number(values.top) || 10) }));
+  else io.out(renderTerminal(report, { color: io.color, top: Math.max(1, Number(values.top) || 10), flat: values.flat }));
   return 0;
 }

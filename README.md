@@ -18,15 +18,14 @@ npx tokleak
 tokleak · 1 session · 3.3M tokens · ~$0.98 est.
 Avoidable: ~$0.73 (75%)
 
-Top 4 of 6 findings
-  1.   $0.30  carry       Bash: npm test (24k tok) re-sent 65×
-              1.5M tok · Fix flaky checkout test
-  2.   $0.15  carry       mcp__postgres__query: select * from orders (13k tok) re-sent 61×
-              732k tok · Fix flaky checkout test
-  3.   $0.12  huge-output Bash: npm test returned 24k tokens in one result
-              24k tok · Fix flaky checkout test
-  4.   $0.07  huge-output mcp__postgres__query: select * from orders returned 13k tokens in one result
-              13k tok · Fix flaky checkout test
+Top 3 of 3 patterns (6 findings · 100% of avoidable)
+  1.   $0.42  Bash: npm test
+              2 findings in 1 session · carry, huge-output
+  2.   $0.21  mcp__postgres__query
+              2 findings in 1 session · carry, huge-output
+  3.   $0.10  Read: cart.service.ts
+              2 findings in 1 session · carry, reread
+     Use --flat to list individual findings.
 
 What to change
   • Trim command output (`| tail -50`, `| grep -m20 ERROR`, `--quiet`) or redirect it to a file and grep it.
@@ -55,6 +54,9 @@ a range instead of a whole file.
 | `huge-output` | Single tool results over 10k tokens | Quiet/summary flags, pagination, filters |
 | `reread` | The same file (and range) read again while the earlier copy is still in context and unchanged | Refer back instead of re-reading |
 
+Findings are grouped into **patterns**, the habit behind them: `Bash: npm test`, `Read: *_dump.md`,
+`mcp__postgres__query`. Fix one pattern and every finding in it goes away. `--flat` lists individual findings.
+
 Each finding comes with tokens and an estimated dollar amount. Duplicated history from resumed or
 forked sessions is billed once, and waste is never counted twice across detectors.
 
@@ -74,6 +76,7 @@ npx tokleak --all --since 30d  # every project, last 30 days
 npx tokleak --session ~/.claude/projects/<project>/<id>.jsonl
 npx tokleak --json > report.json
 npx tokleak --detectors carry --top 20
+npx tokleak --flat              # individual findings instead of patterns
 ```
 
 | Option | Default | |
@@ -81,7 +84,8 @@ npx tokleak --detectors carry --top 20
 | `--all` | off | all projects instead of the current directory |
 | `--since <dur>` | `7d` | `30m`, `24h`, `7d`, `2w` |
 | `--session <file>` | | analyze specific transcripts (repeatable) |
-| `--top <n>` | `10` | findings to print |
+| `--top <n>` | `10` | patterns (or findings) to print |
+| `--flat` | off | list individual findings instead of patterns |
 | `--detectors <ids>` | all | comma-separated |
 | `--no-subagents` | off | skip subagent transcripts |
 | `--json` | off | machine-readable report |

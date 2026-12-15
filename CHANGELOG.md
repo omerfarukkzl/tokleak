@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Added
+- Pattern view: findings are grouped by the habit behind them (`Bash: npm test`, `Read: *_dump.md`); `--flat` keeps the per-finding list. JSON reports gain `patterns`.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added

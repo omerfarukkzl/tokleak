@@ -14,6 +14,7 @@ read over and over. Users need *patterns*, not rows.
   glob (`*_dump.md`, `package-lock.json`), MCP tool name.
 - Terminal default shows top patterns with count, total $, sessions affected; `--flat` keeps the old list.
 - **Done when:** the real run shows ≤10 pattern rows covering ≥80% of avoidable cost; unit tests for key normalization.
+- **Result:** 2,022 findings → 253 patterns; top 10 cover 64%, top 30 cover 79%. The rest is genuinely different files and commands; merging them further would hide real differences, so the target was not forced.
 
 ## 2. `cache-miss` detector (exact data)
 
