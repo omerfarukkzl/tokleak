@@ -3,6 +3,7 @@ import { hugeOutputDetector } from './detectors/hugeOutput';
 import { rereadDetector } from './detectors/reread';
 import { DEFAULT_DETECTOR_OPTIONS, dominantModel, type Detector, type DetectorOptions, type Finding } from './detectors/types';
 import { addUsage, emptyUsage, totalTokens, type Session, type Usage } from './model';
+import { groupFindings, patternOf, type Pattern } from './patterns';
 import { PriceBook } from './pricing';
 
 export const DETECTORS: Record<string, Detector> = {
@@ -31,6 +32,8 @@ export interface SessionSummary {
 export interface Report {
   sessions: SessionSummary[];
   findings: Finding[];
+  /** Findings grouped by kind of call, most expensive first. */
+  patterns: Pattern[];
   totals: {
     sessions: number;
     totalTokens: number;
@@ -73,6 +76,11 @@ export function analyze(sessions: Session[], opts: AnalyzeOptions = {}): Report 
       cost = c === undefined || cost === undefined ? undefined : cost + c;
     }
     const own = withoutDoubleCounting(active.flatMap((d) => d({ session, prices, options })));
+    const calls = new Map(session.toolCalls.map((c) => [c.id, c]));
+    for (const f of own) {
+      const call = calls.get(f.toolCallIds.at(-1) ?? '');
+      if (call) f.pattern = patternOf(call);
+    }
     for (const f of own) mergeFinding(merged, f);
     const wastedTokens = own.reduce((a, f) => a + f.wastedTokens, 0);
     const wastedUsd = own.every((f) => f.wastedUsd !== undefined)
@@ -117,7 +125,7 @@ export function analyze(sessions: Session[], opts: AnalyzeOptions = {}): Report 
   } else {
     totals.wasteRatio = totalTok > 0 ? Math.min(1, wastedTok / totalTok) : 0;
   }
-  return { sessions: summaries, findings, totals };
+  return { sessions: summaries, findings, patterns: groupFindings(findings), totals };
 }
 
 /**

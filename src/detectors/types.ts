@@ -18,6 +18,8 @@ export interface Finding {
   fix: string;
   /** For `carry`: how many later requests re-sent the result. */
   turns?: number;
+  /** Kind of call, for grouping (`Bash: npm test`, `Read: *_dump.md`); set by `analyze`. */
+  pattern?: string;
 }
 
 export interface DetectorOptions {
