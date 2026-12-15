@@ -7,7 +7,10 @@ export interface Usage {
   input: number;
   output: number;
   cacheRead: number;
+  /** All cache writes, both lifetimes. */
   cacheWrite: number;
+  /** Part of cacheWrite stored with the 1-hour lifetime (priced higher than 5-minute writes). */
+  cacheWrite1h?: number;
 }
 
 /** One billed model request (one API round trip). */
@@ -57,6 +60,7 @@ export const addUsage = (a: Usage, b: Usage): Usage => ({
   output: a.output + b.output,
   cacheRead: a.cacheRead + b.cacheRead,
   cacheWrite: a.cacheWrite + b.cacheWrite,
+  ...(a.cacheWrite1h || b.cacheWrite1h ? { cacheWrite1h: (a.cacheWrite1h ?? 0) + (b.cacheWrite1h ?? 0) } : {}),
 });
 
 export const totalTokens = (u: Usage): number => u.input + u.output + u.cacheRead + u.cacheWrite;

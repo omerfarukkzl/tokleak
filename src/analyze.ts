@@ -1,3 +1,4 @@
+import { cacheMissDetector } from './detectors/cacheMiss';
 import { carryDetector } from './detectors/carry';
 import { hugeOutputDetector } from './detectors/hugeOutput';
 import { rereadDetector } from './detectors/reread';
@@ -10,6 +11,7 @@ export const DETECTORS: Record<string, Detector> = {
   carry: carryDetector,
   reread: rereadDetector,
   'huge-output': hugeOutputDetector,
+  'cache-miss': cacheMissDetector,
 };
 
 export interface SessionSummary {
@@ -145,7 +147,7 @@ export function markDuplicates(sessions: Session[]): void {
 
 /** The same tool call can be carried in several transcripts; report it once with summed waste. */
 function mergeFinding(into: Map<string, Finding>, f: Finding): void {
-  const key = `${f.detector}:${f.toolCallIds.join(',')}`;
+  const key = `${f.detector}:${f.toolCallIds.join(',') || f.requestId || f.title}`;
   const prev = into.get(key);
   if (!prev) {
     into.set(key, { ...f });

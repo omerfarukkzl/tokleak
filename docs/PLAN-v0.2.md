@@ -25,6 +25,7 @@ means the prompt prefix changed (edited CLAUDE.md, toggled MCP servers, model sw
 - Classify cause where possible: model change, gap > 5 min (TTL), compaction (excluded), unknown.
 - Waste: `cacheWrite × (writePrice − readPrice)` for the re-written part.
 - **Done when:** synthetic tests for each cause; no findings right after compactions.
+- **Result:** on 589 real sessions, $910 avoidable: breaks past the 1h cache lifetime $810 (306 rebuilds), model switches $70, prefix changes $30. Also fixed pricing of 1h cache writes (2× input), which raised estimated totals ~13%.
 
 ## 3. `retry-loop` detector
 

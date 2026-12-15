@@ -53,6 +53,7 @@ a range instead of a whole file.
 | `carry` | Large tool results re-sent on every later request until the session ends or compacts | Trim output, read ranges, delegate exploration to a subagent |
 | `huge-output` | Single tool results over 10k tokens | Quiet/summary flags, pagination, filters |
 | `reread` | The same file (and range) read again while the earlier copy is still in context and unchanged | Refer back instead of re-reading |
+| `cache-miss` | Requests that rebuilt the prompt cache mid-session: after a break longer than the cache lifetime, a model switch, or a change early in the prompt (CLAUDE.md, MCP servers) | `/compact` before stepping away, pick the model up front, don't edit CLAUDE.md mid-session |
 
 Findings are grouped into **patterns**, the habit behind them: `Bash: npm test`, `Read: *_dump.md`,
 `mcp__postgres__query`. Fix one pattern and every finding in it goes away. `--flat` lists individual findings.
@@ -107,6 +108,8 @@ console.log(report.totals.wastedUsd, report.findings[0]);
 
 - **Totals** come from the exact `usage` numbers in the transcripts, priced at Anthropic list
   prices. On a Claude subscription you don't pay these amounts; read them as API-equivalent cost.
+- **Cache writes** are priced by lifetime: 1-hour writes (what Claude Code uses) at 2× input, 5-minute
+  writes at 1.25× input.
 - **Tool output sizes** are estimated at ~4 characters per token, so per-finding numbers are
   estimates.
 - **"Avoidable"** assumes a trimmed output would keep ~1k tokens. It's a heuristic meant to rank

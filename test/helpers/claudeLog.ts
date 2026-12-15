@@ -13,6 +13,9 @@ export class ClaudeLog {
   readonly sessionId: string;
   readonly cwd: string;
   readonly model: string;
+  /** Cache lifetime written to usage.cache_creation; Claude Code uses 1h. */
+  ttl: '5m' | '1h' = '5m';
+  private clockMs = 0;
 
   constructor(sessionId = 'sess-1', cwd = '/work/demo', model = 'claude-opus-5-5') {
     this.sessionId = sessionId;
@@ -28,7 +31,7 @@ export class ClaudeLog {
       sessionId: this.sessionId,
       cwd: this.cwd,
       isSidechain: false,
-      timestamp: new Date(Date.UTC(2026, 11, 1, 10, 0, this.n)).toISOString(),
+      timestamp: new Date(Date.UTC(2026, 11, 1, 10, 0, this.n) + this.clockMs).toISOString(),
     };
   }
 
@@ -40,11 +43,13 @@ export class ClaudeLog {
   /** One API response. `tools` become tool_use blocks, each on its own line like real logs. */
   assistant(opts: { cacheRead?: number; cacheWrite?: number; input?: number; output?: number; tools?: { name: string; input: Record<string, unknown> }[]; model?: string } = {}) {
     const id = `msg_${this.sessionId}_${this.n}`;
+    const write = opts.cacheWrite ?? this.pending + 100;
     const usage = {
       input_tokens: opts.input ?? 10,
       cache_read_input_tokens: opts.cacheRead ?? this.ctx,
-      cache_creation_input_tokens: opts.cacheWrite ?? this.pending + 100,
+      cache_creation_input_tokens: write,
       output_tokens: opts.output ?? 50,
+      cache_creation: this.ttl === '1h' ? { ephemeral_1h_input_tokens: write, ephemeral_5m_input_tokens: 0 } : { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: write },
     };
     const model = opts.model ?? this.model;
     this.lines.push({ ...this.base('assistant'), requestId: `req_${id}`, message: { id, model, role: 'assistant', content: [{ type: 'text', text: 'ok' }], usage } });
@@ -84,6 +89,17 @@ export class ClaudeLog {
     this.lines.push({ ...this.base('system'), subtype: 'compact_boundary' });
     this.lines.push({ ...this.base('user'), isCompactSummary: true, message: { role: 'user', content: 'summary' } });
     return this;
+  }
+
+  /** Advance the clock, as if the user stepped away. */
+  idle(minutes: number) {
+    this.clockMs += minutes * 60_000;
+    return this;
+  }
+
+  /** Context size the next request would read from cache. */
+  get context() {
+    return this.ctx;
   }
 
   raw(line: unknown) {

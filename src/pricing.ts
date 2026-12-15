@@ -5,7 +5,10 @@ export interface Price {
   input: number;
   output: number;
   cacheRead: number;
+  /** 5-minute cache writes. */
   cacheWrite: number;
+  /** 1-hour cache writes; defaults to 2× input. */
+  cacheWrite1h?: number;
 }
 
 const p = (input: number, output: number, cacheRead = input * 0.1, cacheWrite = input * 1.25): Price => ({
@@ -41,6 +44,8 @@ export const DEFAULT_PRICES: Record<string, Price> = {
   'claude-3-5-haiku': p(0.8, 4),
 };
 
+export const cacheWrite1hPrice = (pr: Price): number => pr.cacheWrite1h ?? pr.input * 2;
+
 export class PriceBook {
   private readonly keys: string[];
 
@@ -58,9 +63,28 @@ export class PriceBook {
   cost(model: string, u: Usage): number | undefined {
     const pr = this.lookup(model);
     if (!pr) return undefined;
+    const w1h = Math.min(u.cacheWrite1h ?? 0, u.cacheWrite);
     return (
-      (u.input * pr.input + u.output * pr.output + u.cacheRead * pr.cacheRead + u.cacheWrite * pr.cacheWrite) / 1e6
+      (u.input * pr.input +
+        u.output * pr.output +
+        u.cacheRead * pr.cacheRead +
+        (u.cacheWrite - w1h) * pr.cacheWrite +
+        w1h * cacheWrite1hPrice(pr)) /
+      1e6
     );
+  }
+
+  /** USD per token to write the cache with the given lifetime. */
+  writeRate(model: string, ttl: '5m' | '1h'): number | undefined {
+    const pr = this.lookup(model);
+    if (!pr) return undefined;
+    return (ttl === '1h' ? cacheWrite1hPrice(pr) : pr.cacheWrite) / 1e6;
+  }
+
+  /** USD per token to read cached context. */
+  readRate(model: string): number | undefined {
+    const pr = this.lookup(model);
+    return pr ? pr.cacheRead / 1e6 : undefined;
   }
 
   /** What re-sending `tokens` of already-cached context costs on this model. */
