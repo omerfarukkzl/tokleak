@@ -1,0 +1,80 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { main, parseDuration, VERSION, type Io } from '../src/cli';
+import { ClaudeLog } from './helpers/claudeLog';
+
+const capture = (cwd = '/nowhere') => {
+  const io = { stdout: '', stderr: '' };
+  const handle: Io = { out: (s) => (io.stdout += s), err: (s) => (io.stderr += s), cwd, color: false };
+  return { io, handle };
+};
+
+const wasteful = () =>
+  new ClaudeLog('sess-big', '/work/demo')
+    .user('run tests')
+    .assistant({ tools: [{ name: 'Bash', input: { command: 'npm test' } }] })
+    .results(80_000)
+    .assistant()
+    .turns(10);
+
+describe('cli', () => {
+  it('prints help and version', async () => {
+    const a = capture();
+    expect(await main(['--help'], a.handle)).toBe(0);
+    expect(a.io.stdout).toContain('Usage');
+    const b = capture();
+    await main(['-v'], b.handle);
+    expect(b.io.stdout.trim()).toBe(VERSION);
+  });
+
+  it('reports findings for the current project', async () => {
+    const { root } = wasteful().write();
+    const c = capture('/work/demo');
+    expect(await main(['--claude-dir', root], c.handle)).toBe(0);
+    expect(c.io.stdout).toContain('1 session');
+    expect(c.io.stdout).toContain('carry');
+    expect(c.io.stdout).toContain('Bash: npm test');
+    expect(c.io.stdout).toContain('What to change');
+    expect(c.io.stderr).toBe('');
+  });
+
+  it('falls back to all projects and emits JSON', async () => {
+    const { root } = wasteful().write();
+    const c = capture('/elsewhere');
+    await main(['--claude-dir', root, '--json'], c.handle);
+    expect(c.io.stderr).toContain('showing all projects');
+    const report = JSON.parse(c.io.stdout);
+    expect(report.version).toBe(VERSION);
+    expect(report.totals.sessions).toBe(1);
+    expect(report.findings.map((f: { detector: string }) => f.detector).sort()).toEqual(['carry', 'huge-output']);
+  });
+
+  it('analyzes explicit files, filters detectors, applies custom pricing', async () => {
+    const { root, file } = wasteful().write();
+    const pricing = join(root, 'prices.json');
+    writeFileSync(pricing, JSON.stringify({ 'claude-opus-5-5': { input: 1, output: 1, cacheRead: 1, cacheWrite: 1 } }));
+    const c = capture();
+    await main(['--session', file, '--detectors', 'huge-output', '--pricing', pricing, '--json'], c.handle);
+    const report = JSON.parse(c.io.stdout);
+    expect(report.findings.every((f: { detector: string }) => f.detector === 'huge-output')).toBe(true);
+    expect(report.findings[0].wastedUsd).toBeCloseTo(20_000 / 1e6, 8);
+  });
+
+  it('handles no sessions and no findings', async () => {
+    const empty = capture();
+    await main(['--claude-dir', '/definitely/missing', '--all'], empty.handle);
+    expect(empty.io.stdout).toContain('no sessions found');
+
+    const { root } = new ClaudeLog('clean', '/work/clean').user('hi').assistant().write();
+    const clean = capture('/work/clean');
+    await main(['--claude-dir', root, '--no-subagents'], clean.handle);
+    expect(clean.io.stdout).toContain('No avoidable context waste');
+  });
+
+  it('parses durations', () => {
+    expect(parseDuration('30m')).toBe(1_800_000);
+    expect(parseDuration('2w')).toBe(14 * 86_400_000);
+    expect(() => parseDuration('soon')).toThrow('Invalid duration');
+  });
+});

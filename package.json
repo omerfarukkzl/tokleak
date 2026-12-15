@@ -1,0 +1,59 @@
+{
+  "name": "tokleak",
+  "version": "0.1.0",
+  "description": "Find out why your coding agent burned tokens: context carry, redundant reads and huge tool outputs in Claude Code sessions, with the fix for each.",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "typecheck": "tsc",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "ai-agents",
+    "tokens",
+    "cost",
+    "context-window",
+    "llm",
+    "observability",
+    "prompt-caching",
+    "developer-tools"
+  ],
+  "author": "Ömer Faruk Kızıl",
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "tsup": "^9.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/omerfarukkzl/tokleak.git"
+  },
+  "homepage": "https://github.com/omerfarukkzl/tokleak#readme",
+  "bugs": {
+    "url": "https://github.com/omerfarukkzl/tokleak/issues"
+  },
+  "bin": {
+    "tokleak": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  }
+}

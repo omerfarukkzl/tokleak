@@ -1,0 +1,17 @@
+name: Bug report
+description: Wrong numbers, a crash, or a transcript that fails to parse
+labels: [bug]
+body:
+  - type: input
+    id: agent
+    attributes: { label: Agent and version, placeholder: Claude Code 2.x }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: Command you ran, output, and what you expected. }
+    validations: { required: true }
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Transcript snippet (optional)
+      description: Only a few synthetic or fully redacted lines. NEVER paste a real transcript; it may contain code and secrets.

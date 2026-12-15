@@ -1,0 +1,11 @@
+name: Feature request
+description: A new detector, agent adapter or report
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What waste should tokleak catch (or what should it support)? }
+    validations: { required: true }
+  - type: textarea
+    id: how
+    attributes: { label: How could it be detected from the transcript? }
