@@ -130,6 +130,8 @@ export async function parseClaudeSession(file: string, parentId?: string): Promi
         cacheRead: num(u?.cache_read_input_tokens),
         cacheWrite: num(u?.cache_creation_input_tokens),
       };
+      const w1h = num(obj(u?.cache_creation)?.ephemeral_1h_input_tokens);
+      if (w1h > 0) usage.cacheWrite1h = w1h;
       if (index === undefined) {
         index = requests.length;
         byMessageId.set(mid, index);
@@ -143,6 +145,8 @@ export async function parseClaudeSession(file: string, parentId?: string): Promi
           cacheRead: Math.max(prev.cacheRead, usage.cacheRead),
           cacheWrite: Math.max(prev.cacheWrite, usage.cacheWrite),
         };
+        const w = Math.max(prev.cacheWrite1h ?? 0, usage.cacheWrite1h ?? 0);
+        if (w > 0) requests[index]!.usage.cacheWrite1h = w;
       }
       const content = Array.isArray(msg.content) ? msg.content : [];
       for (const b of content) {

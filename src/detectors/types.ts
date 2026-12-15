@@ -1,7 +1,7 @@
 import type { Session, ToolCall } from '../model';
 import type { PriceBook } from '../pricing';
 
-export type DetectorId = 'carry' | 'reread' | 'huge-output';
+export type DetectorId = 'carry' | 'reread' | 'huge-output' | 'cache-miss';
 
 export interface Finding {
   detector: DetectorId;
@@ -18,6 +18,8 @@ export interface Finding {
   fix: string;
   /** For `carry`: how many later requests re-sent the result. */
   turns?: number;
+  /** For findings about a request rather than a tool call (`cache-miss`). */
+  requestId?: string;
   /** Kind of call, for grouping (`Bash: npm test`, `Read: *_dump.md`); set by `analyze`. */
   pattern?: string;
 }
@@ -31,6 +33,10 @@ export interface DetectorOptions {
   carryReportTokens: number;
   /** Tool results at or above this many tokens are `huge-output`. */
   hugeOutputTokens: number;
+  /** Cached context lost in one request before a `cache-miss` is reported. */
+  cacheMissMinTokens: number;
+  /** What a /compact summary would plausibly keep when resuming after a break. */
+  compactKeepTokens: number;
 }
 
 export const DEFAULT_DETECTOR_OPTIONS: DetectorOptions = {
@@ -38,6 +44,8 @@ export const DEFAULT_DETECTOR_OPTIONS: DetectorOptions = {
   carryKeepTokens: 1_000,
   carryReportTokens: 50_000,
   hugeOutputTokens: 10_000,
+  cacheMissMinTokens: 20_000,
+  compactKeepTokens: 10_000,
 };
 
 export interface DetectorContext {
