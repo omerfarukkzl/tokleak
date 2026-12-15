@@ -16,7 +16,7 @@ export function fileGlob(path: string): string {
 
 /** First meaningful words of a shell command: `cd x && FOO=1 npm run test -- -u` → `npm run test`. */
 export function commandHead(command: string): string {
-  const last = command.split(/&&|\|\||;|\n/).map((s) => s.trim()).filter((s) => s && !/^(cd|export|source|set)\b/.test(s));
+  const last = command.split(/&&|\|\||;|\n/).map((s) => s.trim()).filter((s) => s && !/^(cd|export|source|set|sleep)\b/.test(s));
   const strip = (seg: string) => seg.split('|')[0]!.trim().split(/\s+/).filter((w) => w && !/^\w+=/.test(w));
   // Skip segments that only set variables (`S=/tmp/x; cat "$S/a"`).
   const words = last.map(strip).find((w) => w.length > 0) ?? strip(command);

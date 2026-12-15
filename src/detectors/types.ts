@@ -1,7 +1,7 @@
 import type { Session, ToolCall } from '../model';
 import type { PriceBook } from '../pricing';
 
-export type DetectorId = 'carry' | 'reread' | 'huge-output' | 'cache-miss';
+export type DetectorId = 'carry' | 'reread' | 'huge-output' | 'cache-miss' | 'retry-loop';
 
 export interface Finding {
   detector: DetectorId;
@@ -37,6 +37,8 @@ export interface DetectorOptions {
   cacheMissMinTokens: number;
   /** What a /compact summary would plausibly keep when resuming after a break. */
   compactKeepTokens: number;
+  /** Consecutive unchanged failures before a `retry-loop` is reported. */
+  retryMinFailures: number;
 }
 
 export const DEFAULT_DETECTOR_OPTIONS: DetectorOptions = {
@@ -46,6 +48,7 @@ export const DEFAULT_DETECTOR_OPTIONS: DetectorOptions = {
   hugeOutputTokens: 10_000,
   cacheMissMinTokens: 20_000,
   compactKeepTokens: 10_000,
+  retryMinFailures: 3,
 };
 
 export interface DetectorContext {

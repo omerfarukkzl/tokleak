@@ -54,6 +54,7 @@ a range instead of a whole file.
 | `huge-output` | Single tool results over 10k tokens | Quiet/summary flags, pagination, filters |
 | `reread` | The same file (and range) read again while the earlier copy is still in context and unchanged | Refer back instead of re-reading |
 | `cache-miss` | Requests that rebuilt the prompt cache mid-session: after a break longer than the cache lifetime, a model switch, or a change early in the prompt (CLAUDE.md, MCP servers) | `/compact` before stepping away, pick the model up front, don't edit CLAUDE.md mid-session |
+| `retry-loop` | The same call failing 3+ times in a row with no edit or success in between; each extra attempt is a full request | Read the error first; put the working command or setup step in `CLAUDE.md` / `AGENTS.md` |
 
 Findings are grouped into **patterns**, the habit behind them: `Bash: npm test`, `Read: *_dump.md`,
 `mcp__postgres__query`. Fix one pattern and every finding in it goes away. `--flat` lists individual findings.

@@ -34,6 +34,7 @@ means the prompt prefix changed (edited CLAUDE.md, toggled MCP servers, model sw
 - Waste: all failed attempts after the first, plus their carry.
 - Fix text names the command and suggests adding the working invocation to `AGENTS.md`/`CLAUDE.md`.
 - **Done when:** tests for exact repeats, small variations, and interleaved successes (no finding).
+- **Result:** waste is priced as the full requests that issued attempts 2..n (exact usage), not just the error output. Inputs must match (shell commands by head), and parallel calls in one request count as one attempt; without those rules different URLs or browser actions looked like retries. On 592 real sessions: 5 loops, ~$1.
 
 ## 4. Codex CLI adapter
 
