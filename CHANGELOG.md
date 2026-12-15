@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Added
 - Pattern view: findings are grouped by the habit behind them (`Bash: npm test`, `Read: *_dump.md`); `--flat` keeps the per-finding list. JSON reports gain `patterns`.
 - `cache-miss` detector: mid-session cache rebuilds caused by breaks longer than the cache lifetime, model switches, or prompt-prefix changes.
@@ -20,3 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - Dedupe of history copied into resumed/forked sessions; no double counting between detectors.
 - Terminal and JSON reports; `--all`, `--since`, `--session`, `--detectors`, `--pricing`.
 - Library API: `discoverClaudeSessions`, `parseClaudeSession`, `analyze`.
+
+[Unreleased]: https://github.com/omerfarukkzl/tokleak/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/omerfarukkzl/tokleak/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/omerfarukkzl/tokleak/releases/tag/v0.1.0
