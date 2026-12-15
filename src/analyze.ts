@@ -2,6 +2,7 @@ import { cacheMissDetector } from './detectors/cacheMiss';
 import { carryDetector } from './detectors/carry';
 import { hugeOutputDetector } from './detectors/hugeOutput';
 import { rereadDetector } from './detectors/reread';
+import { retryLoopDetector } from './detectors/retryLoop';
 import { DEFAULT_DETECTOR_OPTIONS, dominantModel, type Detector, type DetectorOptions, type Finding } from './detectors/types';
 import { addUsage, emptyUsage, totalTokens, type Session, type Usage } from './model';
 import { groupFindings, patternOf, type Pattern } from './patterns';
@@ -12,6 +13,7 @@ export const DETECTORS: Record<string, Detector> = {
   reread: rereadDetector,
   'huge-output': hugeOutputDetector,
   'cache-miss': cacheMissDetector,
+  'retry-loop': retryLoopDetector,
 };
 
 export interface SessionSummary {
