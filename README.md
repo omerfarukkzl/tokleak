@@ -38,7 +38,7 @@ Costs are estimates from list prices; tool-output sizes are estimated at ~4 char
 
 <sub>Output from the synthetic transcript in [`test/fixtures`](test/fixtures/demo-session.jsonl).</sub>
 
-## Stop it before it happens (v0.4, Claude Code)
+## Stop it before it happens (Claude Code)
 
 The report tells you what went wrong. Three commands change your setup so it happens less:
 
@@ -62,8 +62,8 @@ To send it anyway, submit the same prompt again. This warning shows once.
 A held prompt never reaches the API, so it costs nothing. Send it again and it goes through.
 
 ```bash
-npx tokleak guard install     # adds two hooks to ~/.claude/settings.json (--project for this repo)
-npx tokleak guard status      # what is installed, and how many prompts were held
+npx tokleak guard install     # adds the hooks to ~/.claude/settings.json (--project for this repo)
+npx tokleak guard status      # what is installed, and what each guard did
 npx tokleak guard uninstall
 ```
 
@@ -71,6 +71,21 @@ The guard only holds prompts that would re-write at least $1 of context (set
 `{"guards":{"resume":{"minUsd":2}}}` in `~/.tokleak/config.json`, or `"enabled": false`). It uses
 the cost Claude Code itself reports on resume when available. Slash commands always pass. Any error
 or a run longer than 2 s lets the prompt through.
+
+**Tool guards (v0.5).** The same install adds three guards that act while the agent works:
+
+- **Output trim.** A Bash or MCP result of 4k+ tokens is replaced by its first and last 60 lines
+  plus every line that looks like an error. The full text is saved to `~/.tokleak/out/` and the
+  agent is told the path, so nothing is lost. (Claude Code already moves Bash output above 30k
+  characters to a file; the trim covers the band below that, and MCP results.)
+- **Re-read stop.** Reading a file that has not changed since it was read in the same context
+  (same range, 2k+ tokens) is denied once with "unchanged since you read it 5 min ago". Reading it
+  again is allowed, in case the copy was cleared. Edits and compaction reset it.
+- **Retry loop.** When the same command fails a third time, the agent is told to change approach or
+  ask you instead of running it again.
+
+Each guard has its settings under `guards.trim`, `guards.reread` and `guards.retry` in
+`~/.tokleak/config.json` (`"enabled": false` turns one off). A hook takes about 0.1 s.
 
 **Status line.** `npx tokleak guard install --statusline` (or `doctor --apply`) shows how long the
 cache stays warm, so you can `/compact` before you step away:
@@ -169,14 +184,14 @@ console.log(report.totals.wastedUsd, report.findings[0]);
 ## Privacy
 
 tokleak only reads files on your machine and makes no network requests. Reports include file paths
-and command lines from your sessions, so review them before sharing. Guard state and the log of held
-prompts stay in `~/.tokleak`. Settings and CLAUDE.md are changed only by `guard install` and
+and command lines from your sessions, so review them before sharing. Guard state, the log of what the guards
+did and trimmed outputs (deleted after 7 days) stay in `~/.tokleak`. Settings and CLAUDE.md are changed only by `guard install` and
 `doctor --apply`, with a backup first.
 
 ## Roadmap
 
-See [docs/PLAN-v0.4.md](docs/PLAN-v0.4.md): output-trim, re-read and retry guards (v0.5), Codex
-guards and `tokleak gain` to measure the savings (v0.6). Older ideas are in [docs/DESIGN.md](docs/DESIGN.md).
+See [docs/PLAN-v0.4.md](docs/PLAN-v0.4.md): Codex guards and `tokleak gain` to measure the
+savings (v0.6). Older ideas are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Contributing
 

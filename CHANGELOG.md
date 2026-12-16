@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+### Added
+- Output trim guard (`PostToolUse`): Bash and MCP results of 4k+ tokens are replaced by their head, tail and error lines; the full text is saved to `~/.tokleak/out/` (kept 7 days) and the agent gets the path. Output Claude Code already saved to a file is left alone.
+- Re-read guard (`PreToolUse` on Read): an unchanged file (same range, 2k+ tokens) read earlier in the same context is denied once; the next read passes. Tracked per subagent and reset on compaction.
+- Retry guard (`PostToolUseFailure`): after the third failure of the same command the agent is told to change approach.
+- `guard status` shows what each guard did; `doctor` proposes updating guards installed by 0.4.
+
+### Changed
+- `guard install` adds five hook events (was two). Run it again after upgrading.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

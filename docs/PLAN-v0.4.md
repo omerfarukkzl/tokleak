@@ -138,6 +138,13 @@ Acceptance: on the maintainer's machine for 1 week, break-rebuild cost per sessi
 ### v0.5 — output, re-read, retry guards (Claude Code)
 G3, G4, G5, plus `events.jsonl`. Acceptance: the G3 trim never drops an error line (keeps head, tail and lines matching `error|fail|exception`); the dogfood shows no task that failed because of a trim (the full text stays retrievable).
 
+Shipped in 0.5.0. Findings from building it against Claude Code:
+- `updatedToolOutput` replaces built-in tool output too, but only when the value has the tool's own shape (`{stdout, stderr, interrupted, isImage}` for Bash); a plain string is ignored.
+- Claude Code already moves Bash output above ~30k characters to a file with a 2 KB preview (`persistedOutputPath` in `tool_response`). G3 skips those and covers 4k tokens to 30k characters, plus MCP.
+- Claude Code does not deduplicate unchanged re-reads, so G4 is useful. Because older tool results can be cleared from context, G4 denies once per read and lets the next identical read through.
+- `PostToolUseFailure` carries the error text and accepts `additionalContext`, which G5 uses.
+- State for G4/G5 is one small file per key, so hooks for parallel tool calls do not overwrite each other. A hook run takes about 0.1 s.
+
 ### v0.6 — Codex parity + verification
 - Codex guards via `~/.codex/hooks.json`, honoring the trust flow (`/hooks`).
 - `tokleak gain`.

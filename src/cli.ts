@@ -6,7 +6,7 @@ import { loadSessions, type AgentFilter } from './load';
 import { DEFAULT_PRICES, PriceBook, type Price } from './pricing';
 import { renderTerminal } from './report/terminal';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 const HELP = `tokleak ${VERSION}: find out why your coding agent burned tokens (Claude Code, Codex CLI)
 

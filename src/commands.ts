@@ -7,6 +7,7 @@ import { analyze } from './analyze';
 import type { Io } from './cli';
 import { parseDuration, VERSION } from './cli';
 import { prescribe, renderDoctor } from './doctor';
+import { fmtTokens } from './detectors/types';
 import { readStdinJson, runHookSafely } from './guard/hook';
 import { defaultBaseCommand, guardStatus, installGuards, settingsPath, uninstallGuards } from './guard/install';
 import { BackupSet, loadConfig, readEvents, tokleakHome, undoLatest } from './guard/store';
@@ -116,7 +117,7 @@ async function guardCmd(argv: string[], io: Io): Promise<number> {
     const base = values.command ?? defaultBaseCommand(VERSION);
     const backups = new BackupSet();
     const r = await installGuards(file, { base, statusline: values.statusline, backups });
-    io.out(`Resume guard installed in ${r.file} (${r.hooks.join(', ')} hooks).\n`);
+    io.out(`Guards installed in ${r.file} (${r.hooks.join(', ')} hooks).\n`);
     if (r.statusline === 'added') io.out('Status line set to `tokleak statusline`.\n');
     if (r.statusline === 'kept-existing') io.out('Kept your existing status line; see the README to combine it with tokleak.\n');
     io.out(`Hooks run: ${base} hook <event>\nBackup: ${backups.dir}\nRestart Claude Code sessions (or open /hooks) to load the hooks.\n`);
@@ -137,8 +138,14 @@ async function guardCmd(argv: string[], io: Io): Promise<number> {
     const r = config.guards.resume;
     io.out(`resume guard: ${r.enabled ? 'enabled' : 'disabled'}, holds prompts that would re-write ≥ $${r.minUsd} of context\n`);
     const events = await readEvents();
-    const saved = events.reduce((a, e) => a + (e.usd ?? 0), 0);
-    io.out(`interventions: ${events.length}${events.length ? ` (prompts held worth ~$${saved.toFixed(2)} of cache writes)` : ''}\n`);
+    io.out(`interventions: ${events.length}\n`);
+    const of = (g: string) => events.filter((e) => e.guard === g);
+    const held = of('resume');
+    if (held.length) io.out(`  resume  ${held.length} prompts held (~$${held.reduce((a, e) => a + (e.usd ?? 0), 0).toFixed(2)} of cache writes)\n`);
+    const kTok = (es: typeof events) => fmtTokens(es.reduce((a, e) => a + e.tokens, 0));
+    if (of('trim').length) io.out(`  trim    ${of('trim').length} outputs trimmed (${kTok(of('trim'))} tokens kept out of context)\n`);
+    if (of('reread').length) io.out(`  reread  ${of('reread').length} re-reads stopped (${kTok(of('reread'))} tokens)\n`);
+    if (of('retry').length) io.out(`  retry   ${of('retry').length} repeated failures flagged\n`);
     io.out(`data: ${tokleakHome()}\n`);
     return 0;
   }

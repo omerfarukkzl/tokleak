@@ -2,8 +2,9 @@ import { fmtTokens } from '../detectors/types';
 import { PriceBook } from '../pricing';
 import { appendEvent, loadConfig, loadState, saveState, tokleakHome, type SessionState } from './store';
 import { readSessionTail } from './tail';
+import { postToolUse, postToolUseFailure, preToolUse, resetReads } from './tools';
 
-export const HOOK_EVENTS = ['session-start', 'user-prompt-submit'] as const;
+export const HOOK_EVENTS = ['session-start', 'user-prompt-submit', 'pre-tool-use', 'post-tool-use', 'post-tool-use-failure'] as const;
 export type HookEvent = (typeof HOOK_EVENTS)[number];
 
 type Obj = Record<string, unknown>;
@@ -23,12 +24,30 @@ export async function runHook(event: HookEvent, input: Obj, ctx: HookContext = {
   const home = ctx.home ?? tokleakHome();
   const sessionId = str(input.session_id);
   if (!sessionId) return undefined;
-  if (event === 'session-start') return sessionStart(sessionId, input, home, ctx.now ?? Date.now());
-  return userPromptSubmit(sessionId, input, home, ctx.now ?? Date.now(), ctx.prices ?? new PriceBook());
+  const now = ctx.now ?? Date.now();
+  switch (event) {
+    case 'session-start':
+      return sessionStart(sessionId, input, home, now);
+    case 'user-prompt-submit':
+      return userPromptSubmit(sessionId, input, home, now, ctx.prices ?? new PriceBook());
+    case 'pre-tool-use':
+      return preToolUse(sessionId, input, { home, now });
+    case 'post-tool-use':
+      return postToolUse(sessionId, input, { home, now });
+    case 'post-tool-use-failure':
+      return postToolUseFailure(sessionId, input, { home, now });
+  }
 }
 
-/** Remembers what Claude Code reports on resume (exact cache-write cost, v2.1.251+). */
+/**
+ * On resume, remembers what Claude Code reports (exact cache-write cost, v2.1.251+). After
+ * compaction, forgets the reads the re-read guard saw: they are no longer in context.
+ */
 async function sessionStart(sessionId: string, input: Obj, home: string, now: number): Promise<HookResult> {
+  if (input.source === 'compact') {
+    await resetReads(sessionId, home);
+    return undefined;
+  }
   if (input.source !== 'resume') return undefined;
   const state = await loadState(sessionId, home);
   const resume: SessionState['resume'] = { at: now };
