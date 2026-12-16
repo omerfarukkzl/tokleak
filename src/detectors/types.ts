@@ -1,6 +1,9 @@
 import type { Session, ToolCall } from '../model';
 import type { PriceBook } from '../pricing';
 
+/** Tools that run a shell command in `input.command` (Claude Code, Codex). */
+export const SHELL_TOOLS = new Set(['Bash', 'shell', 'exec', 'exec_command', 'local_shell']);
+
 export type DetectorId = 'carry' | 'reread' | 'huge-output' | 'cache-miss' | 'retry-loop';
 
 export interface Finding {

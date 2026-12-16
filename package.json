@@ -1,7 +1,7 @@
 {
   "name": "tokleak",
-  "version": "0.2.0",
-  "description": "Find out why your coding agent burned tokens: context carry, redundant reads and huge tool outputs in Claude Code sessions, with the fix for each.",
+  "version": "0.3.0",
+  "description": "Find out why your coding agent burned tokens: cache rebuilds, context carry, retry loops and huge tool outputs in Claude Code and Codex CLI sessions, with the fix for each.",
   "main": "./dist/index.js",
   "scripts": {
     "build": "tsup",

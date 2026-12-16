@@ -1,4 +1,4 @@
-import { describeCall, dominantModel, fmtTokens, turnsCarried, type Detector, type Finding } from './types';
+import { describeCall, dominantModel, fmtTokens, SHELL_TOOLS, turnsCarried, type Detector, type Finding } from './types';
 
 export const carryTitle = (label: string, tokens: number, turns: number): string =>
   `${label} (${fmtTokens(tokens)} tok) re-sent ${turns}×`;
@@ -32,7 +32,7 @@ export const carryDetector: Detector = ({ session, prices, options }) => {
 };
 
 function fixFor(tool: string): string {
-  if (tool === 'Bash')
+  if (SHELL_TOOLS.has(tool))
     return 'Trim command output (`| tail -50`, `| grep -m20 ERROR`, `--quiet`) or redirect it to a file and grep it.';
   if (tool === 'Read') return 'Read only the needed range (offset/limit) or search with Grep first.';
   if (tool.startsWith('mcp__')) return 'Ask the MCP tool for a narrower result (filters, limits, fields).';

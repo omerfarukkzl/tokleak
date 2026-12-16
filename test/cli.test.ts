@@ -1,8 +1,15 @@
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { main, parseDuration, VERSION, type Io } from '../src/cli';
 import { ClaudeLog } from './helpers/claudeLog';
+import { CodexLog } from './helpers/codexLog';
+
+// Keep tests away from the real ~/.codex on the machine running them.
+beforeAll(() => {
+  process.env.CODEX_HOME = mkdtempSync(join(tmpdir(), 'tokleak-nocodex-'));
+});
 
 const capture = (cwd = '/nowhere') => {
   const io = { stdout: '', stderr: '' };
@@ -91,5 +98,40 @@ describe('version', () => {
     const { readFile } = await import('node:fs/promises');
     const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
     expect(VERSION).toBe(pkg.version);
+  });
+});
+
+describe('codex', () => {
+  const codexLog = () => {
+    const log = new CodexLog('cx', '/work/demo');
+    log.usage();
+    for (let i = 0; i < 3; i++) log.command('npm test').output(300, 1).usage({ input: 40_000, cached: 39_000 });
+    return log;
+  };
+
+  it('analyzes Codex sessions with --agent codex', async () => {
+    const { root } = codexLog().write();
+    const c = capture('/work/demo');
+    expect(await main(['--agent', 'codex', '--codex-dir', root], c.handle)).toBe(0);
+    expect(c.io.stdout).toContain('1 session');
+    expect(c.io.stdout).toContain('exec_command: npm test');
+    expect(c.io.stdout).toContain('add prices with --pricing');
+  });
+
+  it('detects Codex rollouts passed with --session and skips Claude with --agent codex', async () => {
+    const { file } = codexLog().write();
+    const c = capture();
+    await main(['--session', file, '--json'], c.handle);
+    const report = JSON.parse(c.io.stdout);
+    expect(report.sessions[0].agent).toBe('codex');
+
+    const { root } = wasteful().write();
+    const d = capture('/work/demo');
+    await main(['--agent', 'codex', '--claude-dir', root, '--all'], d.handle);
+    expect(d.io.stdout).toContain('no sessions found');
+  });
+
+  it('rejects unknown agents', async () => {
+    await expect(main(['--agent', 'gemini'], capture().handle)).rejects.toThrow('Unknown agent');
   });
 });

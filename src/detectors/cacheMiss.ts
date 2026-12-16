@@ -25,8 +25,10 @@ export const cacheMissDetector: Detector = ({ session, prices, options }) => {
     const prevContext = p.usage.input + p.usage.cacheRead + p.usage.cacheWrite;
     const lost = prevContext - r.usage.cacheRead;
     const inputNow = r.usage.input + r.usage.cacheRead + r.usage.cacheWrite;
-    if (lost < options.cacheMissMinTokens || r.usage.cacheWrite < inputNow / 2) continue;
-    const rewritten = Math.min(lost, r.usage.cacheWrite);
+    // Providers without explicit cache writes (OpenAI) show a rebuild as uncached input instead.
+    const notFromCache = r.usage.cacheWrite + r.usage.input;
+    if (lost < options.cacheMissMinTokens || notFromCache < inputNow / 2) continue;
+    const rewritten = Math.min(lost, notFromCache);
 
     const gapMin =
       r.timestamp && p.timestamp ? (Date.parse(r.timestamp) - Date.parse(p.timestamp)) / 60_000 : Number.NaN;

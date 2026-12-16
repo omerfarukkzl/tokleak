@@ -44,8 +44,10 @@ export interface Report {
     costUsd?: number;
     wastedTokens: number;
     wastedUsd?: number;
-    /** Share of cost (or tokens, when prices are unknown) that was avoidable, 0–1. */
+    /** Share of cost (or tokens, when no session has known prices) that was avoidable, 0–1. */
     wasteRatio: number;
+    /** Sessions whose model has no known price; their waste is reported in tokens only. */
+    unpricedSessions: number;
   };
 }
 
@@ -67,7 +69,6 @@ export function analyze(sessions: Session[], opts: AnalyzeOptions = {}): Report 
   markDuplicates(sessions);
   const summaries: SessionSummary[] = [];
   const merged = new Map<string, Finding>();
-  let costKnown = true;
 
   for (const session of sessions) {
     if (session.requests.length === 0) continue;
@@ -106,7 +107,6 @@ export function analyze(sessions: Session[], opts: AnalyzeOptions = {}): Report 
     if (session.parentId) s.parentId = session.parentId;
     if (session.startedAt) s.startedAt = session.startedAt;
     if (cost !== undefined) s.costUsd = cost;
-    else costKnown = false;
     if (wastedUsd !== undefined) s.wastedUsd = wastedUsd;
     summaries.push(s);
   }
@@ -116,15 +116,18 @@ export function analyze(sessions: Session[], opts: AnalyzeOptions = {}): Report 
 
   const totalTok = summaries.reduce((a, s) => a + s.totalTokens, 0);
   const wastedTok = summaries.reduce((a, s) => a + s.wastedTokens, 0);
+  const priced = summaries.filter((s) => s.costUsd !== undefined);
   const totals: Report['totals'] = {
     sessions: summaries.length,
     totalTokens: totalTok,
     wastedTokens: wastedTok,
     wasteRatio: 0,
+    unpricedSessions: summaries.length - priced.length,
   };
-  if (costKnown && summaries.length) {
-    totals.costUsd = summaries.reduce((a, s) => a + (s.costUsd ?? 0), 0);
-    totals.wastedUsd = summaries.reduce((a, s) => a + (s.wastedUsd ?? 0), 0);
+  if (priced.length) {
+    // USD totals cover priced sessions only; unpriced ones are counted in unpricedSessions.
+    totals.costUsd = priced.reduce((a, s) => a + (s.costUsd ?? 0), 0);
+    totals.wastedUsd = priced.reduce((a, s) => a + (s.wastedUsd ?? 0), 0);
     totals.wasteRatio = totals.costUsd > 0 ? Math.min(1, totals.wastedUsd / totals.costUsd) : 0;
   } else {
     totals.wasteRatio = totalTok > 0 ? Math.min(1, wastedTok / totalTok) : 0;

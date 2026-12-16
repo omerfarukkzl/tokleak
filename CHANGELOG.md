@@ -4,6 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+### Added
+- Codex CLI adapter: reads `~/.codex/sessions` (or `$CODEX_HOME`), including shell commands run through the `exec` tool, exit codes and compactions. `--agent claude|codex|all` and `--codex-dir`; `--session` detects Codex rollouts.
+- `cache-miss` also detects rebuilds on providers that report them as uncached input instead of cache writes.
+
+### Changed
+- Reports mixing priced and unpriced models keep USD totals for the priced sessions and show how many were unpriced (`totals.unpricedSessions`).
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
@@ -23,6 +32,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - Terminal and JSON reports; `--all`, `--since`, `--session`, `--detectors`, `--pricing`.
 - Library API: `discoverClaudeSessions`, `parseClaudeSession`, `analyze`.
 
-[Unreleased]: https://github.com/omerfarukkzl/tokleak/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/omerfarukkzl/tokleak/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/omerfarukkzl/tokleak/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/omerfarukkzl/tokleak/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/omerfarukkzl/tokleak/releases/tag/v0.1.0
