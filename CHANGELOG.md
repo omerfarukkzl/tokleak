@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Fixed
+- Windows drive paths now shorten with either slash style. The reread detector matches reads and edits across both styles.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

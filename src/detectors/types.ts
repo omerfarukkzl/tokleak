@@ -89,7 +89,7 @@ export const isCopied = (s: Session, call: ToolCall): boolean => s.requests[call
 
 /** Shortens long paths to their last segments: `…/src/lib/app.ts`. */
 export function shortenPath(p: string, max: number): string {
-  if (p.length <= max || !/^[~/]|^[A-Za-z]:\\/.test(p)) return p;
+  if (p.length <= max || !/^[~/]|^[A-Za-z]:[\\/]/.test(p)) return p;
   const parts = p.split(/[\\/]/);
   let out = parts.pop() ?? p;
   while (parts.length && out.length + parts[parts.length - 1]!.length + 3 <= max) out = `${parts.pop()}/${out}`;

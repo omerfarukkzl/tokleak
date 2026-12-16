@@ -28,6 +28,11 @@ describe('commandHead', () => {
 });
 
 describe('fileGlob and patternOf', () => {
+  it('groups Windows reads by filename', () => {
+    const path = 'C:\\Users\\me\\repo\\src\\app42.ts';
+    expect(fileGlob(path)).toBe('app*.ts');
+    expect(patternOf(call('Read', { file_path: path }))).toBe('Read: app*.ts');
+  });
   it('replaces numbers and hashes', () => {
     expect(fileGlob('/a/b/run-2024-05-01.log')).toBe('run-*.log');
     expect(fileGlob('chunk.3f9a8b7c6d.js')).toBe('chunk.*.js');
