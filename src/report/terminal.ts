@@ -26,7 +26,8 @@ export function renderTerminal(report: Report, opts: TerminalOptions): string {
     return `${c('bold', 'tokleak')}: no sessions found. Try ${c('cyan', '--all')} or a wider ${c('cyan', '--since')}.\n`;
   }
 
-  const cost = t.costUsd !== undefined ? ` · ~${fmtUsd(t.costUsd)} est.` : '';
+  const unpriced = t.unpricedSessions ? ` (${t.unpricedSessions} unpriced)` : '';
+  const cost = t.costUsd !== undefined ? ` · ~${fmtUsd(t.costUsd)} est.${unpriced}` : '';
   out.push(`${c('bold', 'tokleak')} · ${t.sessions} session${t.sessions === 1 ? '' : 's'} · ${fmtTokens(t.totalTokens)} tokens${cost}`);
   const pct = `${Math.round(t.wasteRatio * 100)}%`;
   const wasteStr =
@@ -74,5 +75,6 @@ export function renderTerminal(report: Report, opts: TerminalOptions): string {
 
   out.push('');
   out.push(c('dim', 'Costs are estimates from list prices; tool-output sizes are estimated at ~4 chars/token.'));
+  if (t.unpricedSessions) out.push(c('dim', 'Unpriced models are reported in tokens; add prices with --pricing.'));
   return out.join('\n') + '\n';
 }

@@ -2,7 +2,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { readJsonl } from '../jsonl';
-import { estimateTokens, type ModelRequest, type Session, type ToolCall, type Usage } from '../model';
+import { estimateTokens, type AgentKind, type ModelRequest, type Session, type ToolCall, type Usage } from '../model';
 
 /** Tokens an image costs in context; logs keep only base64, so use a typical value. */
 const IMAGE_TOKENS = 1600;
@@ -22,6 +22,8 @@ export const encodeProjectDir = (cwd: string): string => cwd.replace(/[^a-zA-Z0-
 export interface SessionFile {
   file: string;
   mtimeMs: number;
+  /** Which agent wrote the file; Claude Code when omitted. */
+  agent?: AgentKind;
   parentId?: string;
 }
 

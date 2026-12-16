@@ -4,7 +4,7 @@
 [![npm](https://img.shields.io/npm/v/tokleak.svg)](https://www.npmjs.com/package/tokleak)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Find out *why* your coding agent burned tokens, not just how many.**
+**Find out *why* your coding agent burned tokens, not just how many.** Works with Claude Code and Codex CLI.
 
 Cost dashboards tell you a session cost $14. tokleak tells you that $6 of it was one `npm test`
 output that sat in the context window and was re-sent 140 times, and what to change so it doesn't
@@ -67,14 +67,15 @@ forked sessions is billed once, and waste is never counted twice across detector
 | Agent | Status |
 |---|---|
 | Claude Code (`~/.claude/projects`), incl. subagents | ✅ v0.1 |
-| Codex CLI (`~/.codex/sessions`) | planned v0.2 |
-| Gemini CLI | planned |
+| Codex CLI (`~/.codex/sessions`) | ✅ v0.3 (reported in tokens; add prices with `--pricing`) |
+| Gemini CLI | planned ([#12](https://github.com/omerfarukkzl/tokleak/issues/12)) |
 
 ## Usage
 
 ```bash
 npx tokleak                    # sessions from the current directory, last 7 days
 npx tokleak --all --since 30d  # every project, last 30 days
+npx tokleak --agent codex      # Codex CLI sessions only
 npx tokleak --session ~/.claude/projects/<project>/<id>.jsonl
 npx tokleak --json > report.json
 npx tokleak --detectors carry --top 20
@@ -85,7 +86,8 @@ npx tokleak --flat              # individual findings instead of patterns
 |---|---|---|
 | `--all` | off | all projects instead of the current directory |
 | `--since <dur>` | `7d` | `30m`, `24h`, `7d`, `2w` |
-| `--session <file>` | | analyze specific transcripts (repeatable) |
+| `--agent <name>` | `all` | `claude`, `codex` or `all` |
+| `--session <file>` | | analyze specific transcripts (repeatable; Codex rollouts are detected) |
 | `--top <n>` | `10` | patterns (or findings) to print |
 | `--flat` | off | list individual findings instead of patterns |
 | `--detectors <ids>` | all | comma-separated |
@@ -93,6 +95,7 @@ npx tokleak --flat              # individual findings instead of patterns
 | `--json` | off | machine-readable report |
 | `--pricing <file>` | built-in | JSON map of model prefix → `{input, output, cacheRead, cacheWrite}` in USD per million tokens |
 | `--claude-dir <dir>` | `$CLAUDE_CONFIG_DIR` or `~/.claude` | |
+| `--codex-dir <dir>` | `$CODEX_HOME` or `~/.codex` | |
 
 ### As a library
 

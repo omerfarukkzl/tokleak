@@ -1,5 +1,5 @@
 import type { ToolCall } from '../model';
-import { describeCall, dominantModel, fmtTokens, isCopied, turnsCarried, type Detector, type Finding } from './types';
+import { describeCall, dominantModel, fmtTokens, isCopied, SHELL_TOOLS, turnsCarried, type Detector, type Finding } from './types';
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const CAT = /^\s*cat\s+(["']?)([^\s|;&<>"']+)\1\s*$/;
@@ -17,7 +17,7 @@ function readKey(c: ToolCall): { path: string; key: string } | undefined {
     if (!path) return undefined;
     return { path, key: `${path}#${String(c.input.offset ?? '')}:${String(c.input.limit ?? '')}` };
   }
-  if (c.name === 'Bash' && typeof c.input.command === 'string') {
+  if (SHELL_TOOLS.has(c.name) && typeof c.input.command === 'string') {
     const m = CAT.exec(c.input.command);
     if (m) return { path: m[2]!, key: `${m[2]!}#:` };
   }
