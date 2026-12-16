@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+### Added
+- `tokleak guard install|uninstall|status`: the resume guard (Claude Code hooks). The first prompt after a session's prompt cache expired is held once with what it would cost to re-write the context; sending it again passes. Uses Claude Code's own resume cost when available, fails open, threshold in `~/.tokleak/config.json`.
+- `tokleak hook <event>`: the entry point the hooks call.
+- `tokleak statusline`: context size, cache time left (or the cost of the next prompt when cold), session cost and the last cache-miss cause.
+- `tokleak doctor`: proposes setup changes for the waste found in the last 30 days (resume guard, idle-compaction threshold, status line, agent rules in CLAUDE.md / AGENTS.md); `--apply` makes them with backups, `--undo` restores.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

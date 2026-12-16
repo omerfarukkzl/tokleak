@@ -1,18 +1,20 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { claudeHome, discoverClaudeSessions, parseClaudeSession, type DiscoverOptions, type SessionFile } from './adapters/claude';
-import { codexHome, discoverCodexSessions, isCodexRollout, parseCodexSession } from './adapters/codex';
 import { analyze, DETECTORS } from './analyze';
-import type { Session } from './model';
+import { runSubcommand, SUBCOMMANDS } from './commands';
+import { loadSessions, type AgentFilter } from './load';
 import { DEFAULT_PRICES, PriceBook, type Price } from './pricing';
 import { renderTerminal } from './report/terminal';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 const HELP = `tokleak ${VERSION}: find out why your coding agent burned tokens (Claude Code, Codex CLI)
 
 Usage
-  npx tokleak [options]
+  npx tokleak [options]          report: where your tokens went and why
+  npx tokleak doctor             propose setup changes for the waste found (--apply to make them)
+  npx tokleak guard install      warn before a prompt re-writes an expired cache (Claude Code)
+  npx tokleak statusline         status line: context, cache time left, cost (Claude Code)
 
 Options
   --all              analyze every project, not just the current directory
@@ -40,29 +42,15 @@ export function parseDuration(s: string): number {
   return Number(m[1]) * unit;
 }
 
-async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]!);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return out;
-}
-
-/** Codex rollouts start with a `session_meta` line; everything else is read as Claude Code. */
-async function sniffAgent(file: string): Promise<'codex' | 'claude-code'> {
-  return (await isCodexRollout(file)) ? 'codex' : 'claude-code';
-}
-
 export interface Io {
   out: (s: string) => void;
   err: (s: string) => void;
   cwd: string;
   color: boolean;
+  /** Hook and status line input; process.stdin when omitted. */
+  stdin?: NodeJS.ReadableStream;
+  /** Asks a yes/no question; reads the terminal when omitted. */
+  confirm?: (question: string) => Promise<boolean>;
 }
 
 const defaultIo = (): Io => ({
@@ -73,6 +61,8 @@ const defaultIo = (): Io => ({
 });
 
 export async function main(argv = process.argv.slice(2), io: Io = defaultIo()): Promise<number> {
+  const sub = argv[0];
+  if (sub && (SUBCOMMANDS as readonly string[]).includes(sub)) return runSubcommand(sub, argv.slice(1), io);
   const { values } = parseArgs({
     args: argv,
     allowPositionals: false,
@@ -105,26 +95,16 @@ export async function main(argv = process.argv.slice(2), io: Io = defaultIo()): 
 
   const agent = values.agent;
   if (!['all', 'claude', 'codex'].includes(agent)) throw new Error(`Unknown agent: ${agent} (use claude, codex or all)`);
-  let files: SessionFile[];
-  if (values.session?.length) {
-    files = await Promise.all(values.session.map(async (file) => ({ file, mtimeMs: 0, agent: await sniffAgent(file) })));
-  } else {
-    const discover = async (opts: DiscoverOptions) => [
-      ...(agent !== 'codex' ? await discoverClaudeSessions(values['claude-dir'] ?? claudeHome(), opts) : []),
-      ...(agent !== 'claude' ? await discoverCodexSessions(values['codex-dir'] ?? codexHome(), opts) : []),
-    ];
-    const opts = { sinceMs: Date.now() - parseDuration(values.since) };
-    files = await discover(values.all ? opts : { ...opts, cwd: io.cwd });
-    if (files.length === 0 && !values.all) {
-      io.err('No sessions for this directory; showing all projects.\n');
-      files = await discover(opts);
-    }
-  }
-  if (values['no-subagents']) files = files.filter((f) => !f.parentId);
-
-  const sessions: Session[] = await mapLimit(files, 8, (f) =>
-    f.agent === 'codex' ? parseCodexSession(f.file) : parseClaudeSession(f.file, f.parentId),
-  );
+  const sessions = await loadSessions({
+    agent: agent as AgentFilter,
+    sinceMs: parseDuration(values.since),
+    ...(values.all ? {} : { cwd: io.cwd }),
+    ...(values.session?.length ? { sessionFiles: values.session } : {}),
+    ...(values['claude-dir'] ? { claudeDir: values['claude-dir'] } : {}),
+    ...(values['codex-dir'] ? { codexDir: values['codex-dir'] } : {}),
+    subagents: !values['no-subagents'],
+    onFallback: () => io.err('No sessions for this directory; showing all projects.\n'),
+  });
 
   let prices = new PriceBook();
   if (values.pricing) {
