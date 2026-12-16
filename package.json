@@ -1,7 +1,7 @@
 {
   "name": "tokleak",
-  "version": "0.3.0",
-  "description": "Find out why your coding agent burned tokens: cache rebuilds, context carry, retry loops and huge tool outputs in Claude Code and Codex CLI sessions, with the fix for each.",
+  "version": "0.4.0",
+  "description": "Find out why your coding agent burned tokens, then stop it: cache rebuilds, context carry, retry loops and huge outputs in Claude Code and Codex CLI sessions, a resume guard, a cache-aware status line and a doctor that applies the fixes.",
   "main": "./dist/index.js",
   "scripts": {
     "build": "tsup",
@@ -20,6 +20,8 @@
     "llm",
     "observability",
     "prompt-caching",
+    "hooks",
+    "statusline",
     "developer-tools"
   ],
   "author": "Ömer Faruk Kızıl",

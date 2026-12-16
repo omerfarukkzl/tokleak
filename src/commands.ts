@@ -1,0 +1,206 @@
+import { join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { parseArgs } from 'node:util';
+import { claudeHome } from './adapters/claude';
+import { codexHome } from './adapters/codex';
+import { analyze } from './analyze';
+import type { Io } from './cli';
+import { parseDuration, VERSION } from './cli';
+import { prescribe, renderDoctor } from './doctor';
+import { readStdinJson, runHookSafely } from './guard/hook';
+import { defaultBaseCommand, guardStatus, installGuards, settingsPath, uninstallGuards } from './guard/install';
+import { BackupSet, loadConfig, readEvents, tokleakHome, undoLatest } from './guard/store';
+import { loadSessions } from './load';
+import { renderStatusline } from './statusline';
+
+export const SUBCOMMANDS = ['hook', 'statusline', 'guard', 'doctor'] as const;
+
+const GUARD_HELP = `Usage
+  tokleak guard install [--project] [--statusline] [--command <cmd>]
+  tokleak guard uninstall [--project]
+  tokleak guard status
+
+The resume guard holds the first prompt after a session's prompt cache expired, once, and shows
+what sending it would cost (re-writing the whole context). Send the prompt again to continue.
+
+Options
+  --project          write .claude/settings.json in this directory instead of the user settings
+  --statusline       also set the status line to \`tokleak statusline\` (an existing one is kept)
+  --command <cmd>    how Claude Code should call tokleak (default: this install, or a pinned npx)
+  --claude-dir <dir> Claude Code config dir (default: $CLAUDE_CONFIG_DIR or ~/.claude)
+
+Thresholds live in ${'~/.tokleak/config.json'}: {"guards":{"resume":{"enabled":true,"minUsd":1}}}
+`;
+
+const DOCTOR_HELP = `Usage
+  tokleak doctor [--since 30d] [--apply [--yes]] [--undo]
+
+Reads your recent sessions (all projects), then proposes setup changes for the waste it found:
+the resume guard, idle compaction, the status line, and agent rules in CLAUDE.md / AGENTS.md.
+
+Options
+  --apply            make the proposed changes (asks first; files are backed up)
+  --yes              do not ask (for scripts)
+  --undo             restore the files changed by the last --apply or guard install
+  --since <dur>      sessions to read (default 30d)
+  --claude-dir <dir> Claude Code config dir
+  --codex-dir <dir>  Codex home
+`;
+
+const defaultConfirm = async (question: string): Promise<boolean> => {
+  if (!process.stdin.isTTY) return false;
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return /^y(es)?$/i.test((await rl.question(`${question} [y/N] `)).trim());
+  } finally {
+    rl.close();
+  }
+};
+
+export async function runSubcommand(cmd: string, argv: string[], io: Io): Promise<number> {
+  switch (cmd) {
+    case 'hook':
+      return hookCmd(argv, io);
+    case 'statusline':
+      return statuslineCmd(io);
+    case 'guard':
+      return guardCmd(argv, io);
+    case 'doctor':
+      return doctorCmd(argv, io);
+    default:
+      throw new Error(`Unknown command: ${cmd}`);
+  }
+}
+
+/** Called by Claude Code. Never fails: errors and timeouts mean "no decision". */
+async function hookCmd(argv: string[], io: Io): Promise<number> {
+  const event = argv[0] ?? '';
+  const result = await runHookSafely(event, () => readStdinJson(io.stdin ?? process.stdin), {}, 2000, (e) =>
+    io.err(`tokleak hook ${event}: ${e instanceof Error ? e.message : String(e)}\n`),
+  );
+  if (result) io.out(`${JSON.stringify(result)}\n`);
+  return 0;
+}
+
+async function statuslineCmd(io: Io): Promise<number> {
+  try {
+    const input = await readStdinJson(io.stdin ?? process.stdin);
+    io.out(`${input ? await renderStatusline(input, { color: !process.env.NO_COLOR }) : 'tokleak'}\n`);
+  } catch {
+    io.out('tokleak\n');
+  }
+  return 0;
+}
+
+async function guardCmd(argv: string[], io: Io): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      project: { type: 'boolean', default: false },
+      statusline: { type: 'boolean', default: false },
+      command: { type: 'string' },
+      'claude-dir': { type: 'string' },
+      help: { type: 'boolean', short: 'h', default: false },
+    },
+  });
+  const action = positionals[0];
+  if (values.help || !action) {
+    io.out(GUARD_HELP);
+    return action || values.help ? 0 : 1;
+  }
+  const claudeDir = values['claude-dir'] ?? claudeHome();
+  const file = settingsPath(values.project ? 'project' : 'user', claudeDir, io.cwd);
+
+  if (action === 'install') {
+    const base = values.command ?? defaultBaseCommand(VERSION);
+    const backups = new BackupSet();
+    const r = await installGuards(file, { base, statusline: values.statusline, backups });
+    io.out(`Resume guard installed in ${r.file} (${r.hooks.join(', ')} hooks).\n`);
+    if (r.statusline === 'added') io.out('Status line set to `tokleak statusline`.\n');
+    if (r.statusline === 'kept-existing') io.out('Kept your existing status line; see the README to combine it with tokleak.\n');
+    io.out(`Hooks run: ${base} hook <event>\nBackup: ${backups.dir}\nRestart Claude Code sessions (or open /hooks) to load the hooks.\n`);
+    return 0;
+  }
+  if (action === 'uninstall') {
+    const removed = await uninstallGuards(file, new BackupSet());
+    io.out(removed ? `Removed tokleak hooks from ${file}.\n` : `No tokleak hooks in ${file}.\n`);
+    return 0;
+  }
+  if (action === 'status') {
+    const config = await loadConfig();
+    for (const scope of ['user', 'project'] as const) {
+      const s = await guardStatus(settingsPath(scope, claudeDir, io.cwd));
+      const hooks = s.hooks.length ? `hooks: ${s.hooks.join(', ')}` : 'no tokleak hooks';
+      io.out(`${scope.padEnd(8)} ${s.file}\n         ${hooks}${s.statusline ? ', status line' : ''}\n`);
+    }
+    const r = config.guards.resume;
+    io.out(`resume guard: ${r.enabled ? 'enabled' : 'disabled'}, holds prompts that would re-write ≥ $${r.minUsd} of context\n`);
+    const events = await readEvents();
+    const saved = events.reduce((a, e) => a + (e.usd ?? 0), 0);
+    io.out(`interventions: ${events.length}${events.length ? ` (prompts held worth ~$${saved.toFixed(2)} of cache writes)` : ''}\n`);
+    io.out(`data: ${tokleakHome()}\n`);
+    return 0;
+  }
+  throw new Error(`Unknown guard action: ${action} (use install, uninstall or status)`);
+}
+
+async function doctorCmd(argv: string[], io: Io): Promise<number> {
+  const { values } = parseArgs({
+    args: argv,
+    allowPositionals: false,
+    options: {
+      apply: { type: 'boolean', default: false },
+      yes: { type: 'boolean', default: false },
+      undo: { type: 'boolean', default: false },
+      since: { type: 'string', default: '30d' },
+      'claude-dir': { type: 'string' },
+      'codex-dir': { type: 'string' },
+      command: { type: 'string' },
+      help: { type: 'boolean', short: 'h', default: false },
+    },
+  });
+  if (values.help) {
+    io.out(DOCTOR_HELP);
+    return 0;
+  }
+  if (values.undo) {
+    const restored = await undoLatest();
+    io.out(restored ? `Restored:\n${restored.map((f) => `  ${f}\n`).join('')}` : 'Nothing to undo.\n');
+    return 0;
+  }
+
+  const claudeDir = values['claude-dir'] ?? claudeHome();
+  const codexDir = values['codex-dir'] ?? codexHome();
+  const sinceMs = parseDuration(values.since);
+  const sessions = await loadSessions({ agent: 'all', sinceMs, claudeDir, codexDir });
+  const report = analyze(sessions);
+  const days = Math.round(sinceMs / 86_400_000);
+  const usesCodex = report.sessions.some((s) => s.agent === 'codex');
+  const input = {
+    report,
+    settings: await guardStatus(settingsPath('user', claudeDir, io.cwd)),
+    base: values.command ?? defaultBaseCommand(VERSION),
+    claudeRules: join(claudeDir, 'CLAUDE.md'),
+    ...(usesCodex ? { codexRules: join(codexDir, 'AGENTS.md') } : {}),
+    days,
+  };
+  const items = prescribe(input);
+  io.out(renderDoctor(items, input));
+  if (!values.apply) return 0;
+
+  const todo = items.filter((p) => p.apply);
+  if (!todo.length) return 0;
+  const ok = values.yes || (await (io.confirm ?? defaultConfirm)(`Apply ${todo.length} change${todo.length > 1 ? 's' : ''}?`));
+  if (!ok) {
+    io.err('Nothing changed. (Non-interactive? Add --yes.)\n');
+    return 1;
+  }
+  const backups = new BackupSet();
+  for (const p of todo) {
+    await p.apply!(backups);
+    io.out(`✓ ${p.title}\n`);
+  }
+  io.out(`Backups: ${backups.dir}\nUndo with: tokleak doctor --undo\n`);
+  return 0;
+}
