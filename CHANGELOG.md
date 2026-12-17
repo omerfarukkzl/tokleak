@@ -4,9 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-17
+
 ### Fixed
-- Windows drive paths now shorten with either slash style. The reread detector matches reads and edits across both styles.
-- Drive letters match in either case (`c:\` and `C:/`), in the reread detector and the re-read guard.
+- Windows drive paths now shorten with either slash style. The reread detector matches reads and edits across both styles (#17, thanks @atom2558).
+- Drive letters match in either case (`c:\` and `C:/`), in the reread detector and the re-read guard (#20).
 
 ## [0.5.0] - 2026-12-16
 
@@ -55,7 +57,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - Terminal and JSON reports; `--all`, `--since`, `--session`, `--detectors`, `--pricing`.
 - Library API: `discoverClaudeSessions`, `parseClaudeSession`, `analyze`.
 
-[Unreleased]: https://github.com/omerfarukkzl/tokleak/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/omerfarukkzl/tokleak/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/omerfarukkzl/tokleak/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/omerfarukkzl/tokleak/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/omerfarukkzl/tokleak/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/omerfarukkzl/tokleak/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/omerfarukkzl/tokleak/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/omerfarukkzl/tokleak/releases/tag/v0.1.0
