@@ -7,6 +7,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 ### Fixed
 - Windows drive paths now shorten with either slash style. The reread detector matches reads and edits across both styles.
 
+## [0.5.0] - 2026-12-16
+
+### Added
+- Output trim guard (`PostToolUse`): Bash and MCP results of 4k+ tokens are replaced by their head, tail and error lines; the full text is saved to `~/.tokleak/out/` (kept 7 days) and the agent gets the path. Output Claude Code already saved to a file is left alone.
+- Re-read guard (`PreToolUse` on Read): an unchanged file (same range, 2k+ tokens) read earlier in the same context is denied once; the next read passes. Tracked per subagent and reset on compaction.
+- Retry guard (`PostToolUseFailure`): after the third failure of the same command the agent is told to change approach.
+- `guard status` shows what each guard did; `doctor` proposes updating guards installed by 0.4.
+
+### Changed
+- `guard install` adds five hook events (was two). Run it again after upgrading.
+
+## [0.4.0] - 2026-12-16
+
+### Added
+- `tokleak guard install|uninstall|status`: the resume guard (Claude Code hooks). The first prompt after a session's prompt cache expired is held once with what it would cost to re-write the context; sending it again passes. Uses Claude Code's own resume cost when available, fails open, threshold in `~/.tokleak/config.json`.
+- `tokleak hook <event>`: the entry point the hooks call.
+- `tokleak statusline`: context size, cache time left (or the cost of the next prompt when cold), session cost and the last cache-miss cause.
+- `tokleak doctor`: proposes setup changes for the waste found in the last 30 days (resume guard, idle-compaction threshold, status line, agent rules in CLAUDE.md / AGENTS.md); `--apply` makes them with backups, `--undo` restores.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added
