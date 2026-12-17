@@ -2,6 +2,7 @@ import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fmtTokens } from '../detectors/types';
 import { estimateTokens } from '../model';
+import { pathKey } from '../paths';
 import type { HookResult } from './hook';
 import {
   appendEvent,
@@ -186,7 +187,7 @@ function readKey(input: Obj): { path: string; key: string } | undefined {
   const ti = isObj(input.tool_input) ? input.tool_input : {};
   const path = str(ti.file_path);
   if (!path) return undefined;
-  return { path, key: `${agentOf(input)}|${path}#${String(ti.offset ?? '')}:${String(ti.limit ?? '')}` };
+  return { path, key: `${agentOf(input)}|${pathKey(path)}#${String(ti.offset ?? '')}:${String(ti.limit ?? '')}` };
 }
 
 const fmtAgo = (ms: number) => (ms >= 7200_000 ? `${Math.round(ms / 3600_000)} h` : `${Math.max(1, Math.round(ms / 60_000))} min`);

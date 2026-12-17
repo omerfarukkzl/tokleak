@@ -42,7 +42,7 @@ describe('carry detector', () => {
 describe('reread detector', () => {
   it('matches Windows reads across separators and clears them on edit', async () => {
     const read = { name: 'Read', input: { file_path: 'C:\\Users\\me\\repo\\src\\app.ts' } };
-    const file = 'C:/Users/me/repo/src/app.ts';
+    const file = 'c:/Users/me/repo/src/app.ts';
     const s = await parse(
       new ClaudeLog()
         .assistant({ tools: [read] }).results(4_000)

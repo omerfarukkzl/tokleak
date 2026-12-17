@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 - Windows drive paths now shorten with either slash style. The reread detector matches reads and edits across both styles.
+- Drive letters match in either case (`c:\` and `C:/`), in the reread detector and the re-read guard.
 
 ## [0.5.0] - 2026-12-16
 

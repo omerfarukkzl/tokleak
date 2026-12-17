@@ -1,15 +1,13 @@
 import type { ToolCall } from '../model';
+import { pathKey } from '../paths';
 import { describeCall, dominantModel, fmtTokens, isCopied, SHELL_TOOLS, turnsCarried, type Detector, type Finding } from './types';
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const CAT = /^\s*cat\s+(["']?)([^\s|;&<>"']+)\1\s*$/;
 
-// Transcripts can use either separator for the same drive path, even on a Unix host.
-const readPath = (path: string) => /^[A-Za-z]:[\\/]/.test(path) ? path.replace(/\\/g, '/') : path;
-
 const pathOf = (c: ToolCall): string | undefined => {
   const v = c.input.file_path ?? c.input.notebook_path;
-  return typeof v === 'string' ? readPath(v) : undefined;
+  return typeof v === 'string' ? pathKey(v) : undefined;
 };
 
 /** Returns a key identifying exactly what was read, or undefined if the call is not a file read. */
@@ -23,7 +21,7 @@ function readKey(c: ToolCall): { path: string; key: string } | undefined {
   if (SHELL_TOOLS.has(c.name) && typeof c.input.command === 'string') {
     const m = CAT.exec(c.input.command);
     if (m) {
-      const path = readPath(m[2]!);
+      const path = pathKey(m[2]!);
       return { path, key: `${path}#:` };
     }
   }
