@@ -40,6 +40,22 @@ describe('carry detector', () => {
 });
 
 describe('reread detector', () => {
+  it('matches Windows reads across separators and clears them on edit', async () => {
+    const read = { name: 'Read', input: { file_path: 'C:\\Users\\me\\repo\\src\\app.ts' } };
+    const file = 'C:/Users/me/repo/src/app.ts';
+    const s = await parse(
+      new ClaudeLog()
+        .assistant({ tools: [read] }).results(4_000)
+        .assistant({ tools: [{ name: 'Bash', input: { command: 'cat ' + file } }] }).results(4_000)
+        .assistant({ tools: [{ name: 'Edit', input: { file_path: file } }] }).results(10)
+        .assistant({ tools: [read] }).results(4_000)
+        .assistant(),
+    );
+    const { findings } = analyze([s], { detectors: ['reread'] });
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.title).toContain('Bash: cat');
+  });
+
   it('flags an unchanged re-read but not one after an edit or compaction', async () => {
     const read = { name: 'Read', input: { file_path: '/src/app.ts' } };
     const s = await parse(
@@ -155,6 +171,8 @@ describe('resumed sessions', () => {
   it('shortens long paths', async () => {
     const { shortenPath } = await import('../src/detectors/types');
     expect(shortenPath('/very/long/path/to/some/project/src/lib/app.ts', 24)).toBe('…/project/src/lib/app.ts');
+    expect(shortenPath('C:\\Users\\me\\repo\\src\\app.ts', 12)).toBe('…/src/app.ts');
+    expect(shortenPath('C:/Users/me/repo/src/app.ts', 12)).toBe('…/src/app.ts');
     expect(shortenPath('npm test', 4)).toBe('npm test');
   });
 });

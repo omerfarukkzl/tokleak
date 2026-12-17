@@ -5,6 +5,10 @@ import { discoverClaudeSessions, encodeProjectDir, parseClaudeSession } from '..
 import { ClaudeLog } from './helpers/claudeLog';
 
 describe('claude adapter', () => {
+  it('encodes the drive and separators of a Windows project directory', () => {
+    expect(encodeProjectDir('C:\\Users\\me\\repo')).toBe('C--Users-me-repo');
+  });
+
   it('dedupes usage of a response split over several lines', async () => {
     const { file } = new ClaudeLog()
       .user('hi')
