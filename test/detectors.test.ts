@@ -135,6 +135,13 @@ describe('helpers', () => {
     expect(describeCall(c({ command: 'npm   test\n --watch' }))).toBe('Bash: npm test --watch');
     expect(describeCall(c({}, 'Task'))).toBe('Task');
     expect(describeCall(c({ command: 'x'.repeat(100) })).length).toBeLessThanOrEqual(66);
+    expect(describeCall(c({ file_path: '/Users/alice/secret/src/app.ts' }, 'Read'), 60, true)).toBe('Read: …/app.ts');
+    expect(describeCall(c({ file_path: 'C:\\Users\\alice\\secret\\app.ts' }, 'Read'), 60, true)).toBe('Read: …/app.ts');
+    expect(describeCall(c({ command: 'npm test -- --token secret123' }), 60, true)).toBe('Bash: npm test …');
+    expect(describeCall(c({ command: 'cat /Users/alice/.env' }), 60, true)).toBe('Bash: cat …');
+    expect(describeCall(c({ command: 'npm test' }), 60, true)).toBe('Bash: npm test');
+    expect(describeCall(c({ query: 'select * from users' }, 'mcp__db__query'), 60, true)).toBe('mcp__db__query: …');
+    expect(describeCall(c({}, 'Task'), 60, true)).toBe('Task');
   });
 });
 

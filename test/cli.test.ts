@@ -135,3 +135,47 @@ describe('codex', () => {
     await expect(main(['--agent', 'gemini'], capture().handle)).rejects.toThrow('Unknown agent');
   });
 });
+
+describe('redact', () => {
+  const sensitive = () =>
+    new ClaudeLog('sess-secret-1234', '/Users/alice/private-repo')
+      .raw({ type: 'custom-title', sessionId: 'sess-secret-1234', customTitle: 'Debug secret sk-live-secret' })
+      .user('inspect API key')
+      .assistant({
+        tools: [
+          { name: 'Read', input: { file_path: '/Users/alice/private-repo/src/app.ts' } },
+          { name: 'Bash', input: { command: 'curl -H "Authorization: Bearer sk-secret" https://internal.example/api' } },
+        ],
+      })
+      .results(80_000, 80_000)
+      .assistant()
+      .turns(10);
+
+  it('redacts paths, command arguments and session titles in terminal output', async () => {
+    const { file } = sensitive().write();
+    const c = capture();
+    expect(await main(['--session', file, '--flat', '--redact'], c.handle)).toBe(0);
+    expect(c.io.stdout).toContain('Read: …/app.ts');
+    expect(c.io.stdout).toContain('Bash: curl …');
+    expect(c.io.stdout).toContain('sess-sec');
+    expect(c.io.stdout).not.toContain('alice');
+    expect(c.io.stdout).not.toContain('private-repo');
+    expect(c.io.stdout).not.toContain('sk-secret');
+    expect(c.io.stdout).not.toContain('sk-live-secret');
+  });
+
+  it('redacts paths, command arguments and session titles in JSON output', async () => {
+    const { file } = sensitive().write();
+    const c = capture();
+    expect(await main(['--session', file, '--json', '--redact'], c.handle)).toBe(0);
+    const report = JSON.parse(c.io.stdout);
+    expect(report.sessions[0].title).toBe('sess-sec');
+    expect(report.sessions[0].project).toBe('…/private-repo');
+    const titles = report.findings.map((f: { title: string }) => f.title).join('\n');
+    expect(titles).toContain('Read: …/app.ts');
+    expect(titles).toContain('Bash: curl …');
+    expect(c.io.stdout).not.toContain('alice');
+    expect(c.io.stdout).not.toContain('sk-secret');
+    expect(c.io.stdout).not.toContain('sk-live-secret');
+  });
+});

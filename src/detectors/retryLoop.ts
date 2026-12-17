@@ -22,7 +22,7 @@ export function retryKey(call: ToolCall): string {
  * no successful call of that kind and no file edit. Every attempt after the first costs a full
  * request, which re-reads the whole context.
  */
-export const retryLoopDetector: Detector = ({ session, prices, options }) => {
+export const retryLoopDetector: Detector = ({ session, prices, options, redact }) => {
   const out: Finding[] = [];
   const runs = new Map<string, typeof session.toolCalls>();
 
@@ -45,7 +45,7 @@ export const retryLoopDetector: Detector = ({ session, prices, options }) => {
     }
     if (tokens === 0) return;
     const first = run[0]!;
-    const label = describeCall(first);
+    const label = describeCall(first, 60, redact);
     const f: Finding = {
       detector: 'retry-loop',
       sessionId: session.id,

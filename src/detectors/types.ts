@@ -58,6 +58,7 @@ export interface DetectorContext {
   session: Session;
   prices: PriceBook;
   options: DetectorOptions;
+  redact?: boolean;
 }
 
 export type Detector = (ctx: DetectorContext) => Finding[];
@@ -96,10 +97,47 @@ export function shortenPath(p: string, max: number): string {
   return `…/${out}`;
 }
 
+/** Replaces a file path with its last segment (`…/app.ts`). */
+export function redactPath(p: string): string {
+  const cleaned = p.replace(/\s+/g, ' ').trim();
+  const parts = cleaned.split(/[\\/]/).filter(Boolean);
+  if (parts.length <= 1) return cleaned;
+  return `…/${parts.pop()!}`;
+}
+
+const REDACT_TWO_WORD = new Set([
+  'npm', 'pnpm', 'yarn', 'bun', 'npx', 'git', 'cargo', 'go', 'make', 'docker', 'kubectl', 'gh', 'uv', 'poetry', 'pip', 'dotnet', 'mvn', 'gradle', 'deno',
+]);
+
+/** Reduces a shell command to its executable/subcommand with arguments replaced by `…`. */
+export function redactCommand(command: string): string {
+  const trimmed = command.replace(/\s+/g, ' ').trim();
+  const segs = trimmed.split(/&&|\|\||;|\n/).map((s) => s.trim()).filter((s) => s && !/^(cd|export|source|set|sleep)\b/.test(s));
+  const strip = (seg: string) => seg.split('|')[0]!.trim().split(/\s+/).filter((w) => w && !/^\w+=/.test(w));
+  const words = segs.map(strip).find((w) => w.length > 0) ?? strip(trimmed);
+  const [first = '', second, third] = words;
+  const bin = first.split(/[\\/]/).pop() ?? first;
+  let head = bin;
+  if (/^python\d?(\.\d+)?$/.test(bin) && second === '-m' && third) head = `python -m ${third}`;
+  else if (REDACT_TWO_WORD.has(bin) && second && !second.startsWith('-')) {
+    head = second === 'run' && third && !third.startsWith('-') ? `${bin} run ${third}` : `${bin} ${second}`;
+  }
+  if (!head) return '…';
+  return trimmed === head ? head : `${head} …`;
+}
+
 /** Short label for a tool call: `Bash: npm test`, `Read: src/app.ts`. */
-export function describeCall(call: ToolCall, max = 60): string {
+export function describeCall(call: ToolCall, max = 60, redact = false): string {
   const i = call.input;
   const pick = (k: string) => (typeof i[k] === 'string' ? (i[k] as string) : undefined);
+  if (redact) {
+    const command = pick('command') ?? pick('cmd');
+    const file = pick('file_path') ?? pick('notebook_path') ?? pick('path');
+    const secret = pick('pattern') ?? pick('url') ?? pick('query');
+    const label = command ? redactCommand(command) : file ? redactPath(file) : secret ? '…' : undefined;
+    if (!label) return call.name;
+    return `${call.name}: ${label.length > max ? `${label.slice(0, max - 1)}…` : label}`;
+  }
   const arg =
     pick('command') ?? pick('file_path') ?? pick('notebook_path') ?? pick('pattern') ?? pick('url') ?? pick('query') ?? pick('path');
   const oneLine = arg ? shortenPath(arg.replace(/\s+/g, ' ').trim(), max) : undefined;

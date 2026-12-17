@@ -25,6 +25,7 @@ Options
   --flat             list individual findings instead of grouping them by pattern
   --detectors <ids>  comma-separated subset of: ${Object.keys(DETECTORS).join(', ')}
   --no-subagents     ignore subagent transcripts
+  --redact           hide paths, command arguments and session titles
   --json             print the full report as JSON
   --pricing <file>   JSON map of model prefix -> {input, output, cacheRead, cacheWrite} USD/MTok
   --claude-dir <dir> Claude Code config dir (default: $CLAUDE_CONFIG_DIR or ~/.claude)
@@ -73,6 +74,7 @@ export async function main(argv = process.argv.slice(2), io: Io = defaultIo()): 
       top: { type: 'string', default: '10' },
       detectors: { type: 'string' },
       'no-subagents': { type: 'boolean', default: false },
+      redact: { type: 'boolean', default: false },
       json: { type: 'boolean', default: false },
       flat: { type: 'boolean', default: false },
       pricing: { type: 'string' },
@@ -114,10 +116,20 @@ export async function main(argv = process.argv.slice(2), io: Io = defaultIo()): 
 
   const report = analyze(sessions, {
     prices,
+    redact: values.redact,
     ...(values.detectors ? { detectors: values.detectors.split(',').map((s) => s.trim()) } : {}),
   });
 
   if (values.json) io.out(`${JSON.stringify({ version: VERSION, ...report }, null, 2)}\n`);
-  else io.out(renderTerminal(report, { color: io.color, top: Math.max(1, Number(values.top) || 10), flat: values.flat }));
+  else {
+    io.out(
+      renderTerminal(report, {
+        color: io.color,
+        top: Math.max(1, Number(values.top) || 10),
+        flat: values.flat,
+        redact: values.redact,
+      }),
+    );
+  }
   return 0;
 }

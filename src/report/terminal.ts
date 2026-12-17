@@ -6,6 +6,7 @@ export interface TerminalOptions {
   top: number;
   /** List individual findings instead of patterns. */
   flat?: boolean;
+  redact?: boolean;
 }
 
 const codes = { bold: 1, dim: 2, red: 31, green: 32, yellow: 33, cyan: 36 } as const;
@@ -49,7 +50,8 @@ export function renderTerminal(report: Report, opts: TerminalOptions): string {
     const byId = new Map(report.sessions.map((s) => [s.id, s]));
     shown.forEach((f, i) => {
       const s = byId.get(f.sessionId);
-      const where = s ? `${s.title ?? s.id.slice(0, 8)}${s.parentId ? ' (subagent)' : ''}` : f.sessionId.slice(0, 8);
+      const label = s ? (opts.redact ? s.id.slice(0, 8) : (s.title ?? s.id.slice(0, 8))) : f.sessionId.slice(0, 8);
+      const where = s ? `${label}${s.parentId ? ' (subagent)' : ''}` : f.sessionId.slice(0, 8);
       out.push(`${padL(String(i + 1), 3)}. ${padL(amountOf(f), 7)}  ${c('cyan', pad(f.detector, 11))} ${f.title}`);
       out.push(`     ${' '.repeat(7)}  ${c('dim', `${fmtTokens(f.wastedTokens)} tok · ${where}`)}`);
     });
