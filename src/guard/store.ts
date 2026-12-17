@@ -1,4 +1,5 @@
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -15,12 +16,41 @@ export interface ResumeGuardConfig {
   minTokens: number;
 }
 
+/** G3: replace long tool outputs with head, tail and error lines; the full text goes to a file. */
+export interface TrimGuardConfig {
+  enabled: boolean;
+  /** Trim outputs of at least this many tokens (~4 chars each). */
+  minTokens: number;
+  headLines: number;
+  tailLines: number;
+  /** Lines from the middle that look like errors, kept in addition to head and tail. */
+  maxErrorLines: number;
+}
+
+/** G4: deny re-reading a file that has not changed since it was read in this context. */
+export interface RereadGuardConfig {
+  enabled: boolean;
+  /** Only files (or ranges) of at least this many tokens; small re-reads cost less than a denial. */
+  minTokens: number;
+}
+
+/** G5: tell the agent to change approach after the same command failed this many times. */
+export interface RetryGuardConfig {
+  enabled: boolean;
+  failures: number;
+}
+
 export interface Config {
-  guards: { resume: ResumeGuardConfig };
+  guards: { resume: ResumeGuardConfig; trim: TrimGuardConfig; reread: RereadGuardConfig; retry: RetryGuardConfig };
 }
 
 export const DEFAULT_CONFIG: Config = {
-  guards: { resume: { enabled: true, minUsd: 1, minTokens: 150_000 } },
+  guards: {
+    resume: { enabled: true, minUsd: 1, minTokens: 150_000 },
+    trim: { enabled: true, minTokens: 4000, headLines: 60, tailLines: 60, maxErrorLines: 40 },
+    reread: { enabled: true, minTokens: 2000 },
+    retry: { enabled: true, failures: 3 },
+  },
 };
 
 type Obj = Record<string, unknown>;
@@ -42,23 +72,29 @@ export async function readJson(file: string): Promise<Obj | undefined> {
 /** Writes through a temp file so a crash never leaves half a settings file. */
 export async function writeJson(file: string, value: unknown): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
-  const tmp = `${file}.tokleak-tmp`;
+  const tmp = `${file}.${process.pid}.tokleak-tmp`;
   await writeFile(tmp, `${JSON.stringify(value, null, 2)}\n`);
   await rename(tmp, file);
+}
+
+/** Copies each default key, taking the user's value when it has the same type. */
+function merge<T extends object>(defaults: T, raw: unknown): T {
+  const src = isObj(raw) ? raw : {};
+  const out = { ...defaults } as Record<string, unknown>;
+  for (const [k, d] of Object.entries(defaults)) if (typeof src[k] === typeof d) out[k] = src[k];
+  return out as T;
 }
 
 export async function loadConfig(home = tokleakHome()): Promise<Config> {
   const raw = (await readJson(join(home, 'config.json')).catch(() => undefined)) ?? {};
   const guards = isObj(raw.guards) ? raw.guards : {};
-  const resume = isObj(guards.resume) ? guards.resume : {};
-  const d = DEFAULT_CONFIG.guards.resume;
+  const d = DEFAULT_CONFIG.guards;
   return {
     guards: {
-      resume: {
-        enabled: typeof resume.enabled === 'boolean' ? resume.enabled : d.enabled,
-        minUsd: typeof resume.minUsd === 'number' ? resume.minUsd : d.minUsd,
-        minTokens: typeof resume.minTokens === 'number' ? resume.minTokens : d.minTokens,
-      },
+      resume: merge(d.resume, guards.resume),
+      trim: merge(d.trim, guards.trim),
+      reread: merge(d.reread, guards.reread),
+      retry: merge(d.retry, guards.retry),
     },
   };
 }
@@ -83,8 +119,9 @@ export interface SessionState {
   warnedFor?: string;
 }
 
-const stateFile = (home: string, sessionId: string) =>
-  join(home, 'state', `${sessionId.replace(/[^a-zA-Z0-9_-]/g, '_')}.json`);
+const safe = (s: string) => s.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+const stateFile = (home: string, sessionId: string) => join(home, 'state', `${safe(sessionId)}.json`);
 
 export async function loadState(sessionId: string, home = tokleakHome()): Promise<SessionState> {
   const raw = await readJson(stateFile(home, sessionId)).catch(() => undefined);
@@ -95,14 +132,47 @@ export async function saveState(sessionId: string, state: SessionState, home = t
   await writeJson(stateFile(home, sessionId), state);
 }
 
+export type GuardName = 'resume' | 'trim' | 'reread' | 'retry';
+
 export interface GuardEvent {
   ts: string;
-  guard: 'resume';
-  action: 'block';
+  guard: GuardName;
+  action: 'block' | 'trim' | 'deny' | 'context';
   sessionId: string;
+  /** Context tokens involved: re-written (resume), kept out (trim, reread) or the failing command's output. */
   tokens: number;
   usd?: number;
-  idleSeconds: number;
+  idleSeconds?: number;
+  tool?: string;
+  /** File path (reread), saved full output (trim) or command (retry). */
+  detail?: string;
+}
+
+/**
+ * Small per-key records for the tool guards (reads seen, failure counts). One file per key, so
+ * hooks running in parallel for parallel tool calls never overwrite each other.
+ */
+export function keyDir(home: string, sessionId: string, kind: 'reads' | 'fails'): string {
+  return join(home, 'state', `${safe(sessionId)}.${kind}`);
+}
+
+const keyFile = (dir: string, key: string) => join(dir, `${createHash('sha1').update(key).digest('hex').slice(0, 20)}.json`);
+
+export async function getKey<T>(dir: string, key: string): Promise<T | undefined> {
+  const raw = await readJson(keyFile(dir, key)).catch(() => undefined);
+  return raw as T | undefined;
+}
+
+export async function putKey(dir: string, key: string, value: object): Promise<void> {
+  await writeJson(keyFile(dir, key), value);
+}
+
+export async function dropKey(dir: string, key: string): Promise<void> {
+  await rm(keyFile(dir, key), { force: true });
+}
+
+export async function clearKeys(dir: string): Promise<void> {
+  await rm(dir, { recursive: true, force: true });
 }
 
 export async function appendEvent(event: GuardEvent, home = tokleakHome()): Promise<void> {

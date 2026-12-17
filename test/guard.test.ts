@@ -8,7 +8,7 @@ import { prescribe, renderDoctor, rulesBlock, upsertBlock, RULES_BEGIN, RULES_EN
 import { analyze } from '../src/analyze';
 import { readStdinJson, runHook, runHookSafely } from '../src/guard/hook';
 import { defaultBaseCommand, guardStatus, installGuards, isTokleakHookCommand, uninstallGuards } from '../src/guard/install';
-import { BackupSet, loadConfig, readEvents, saveConfig, undoLatest } from '../src/guard/store';
+import { BackupSet, DEFAULT_CONFIG, loadConfig, readEvents, saveConfig, undoLatest } from '../src/guard/store';
 import { readSessionTail } from '../src/guard/tail';
 import { renderStatusline } from '../src/statusline';
 import { ClaudeLog } from './helpers/claudeLog';
@@ -114,11 +114,11 @@ describe('resume guard (G1)', () => {
 
   it('is off when disabled in config and uses the token threshold for unknown models', async () => {
     const { file, lastMs } = bigSession();
-    await saveConfig({ guards: { resume: { enabled: false, minUsd: 1, minTokens: 150_000 } } }, home);
+    await saveConfig({ guards: { ...DEFAULT_CONFIG.guards, resume: { enabled: false, minUsd: 1, minTokens: 150_000 } } }, home);
     expect(await runHook('user-prompt-submit', prompt(file), { home, now: lastMs + 5 * 3600_000 })).toBeUndefined();
     expect((await loadConfig(home)).guards.resume.enabled).toBe(false);
 
-    await saveConfig({ guards: { resume: { enabled: true, minUsd: 1, minTokens: 150_000 } } }, home);
+    await saveConfig({ guards: { ...DEFAULT_CONFIG.guards, resume: { enabled: true, minUsd: 1, minTokens: 150_000 } } }, home);
     const log = new ClaudeLog('u1', '/work/u', 'local-model');
     log.ttl = '1h';
     log.user('a').assistant({ cacheRead: 160_000 });
@@ -166,10 +166,10 @@ describe('guard install', () => {
     expect(s.hooks.UserPromptSubmit).toHaveLength(2);
     expect(s.hooks.UserPromptSubmit[0]).toEqual(mine);
     expect(s.hooks.UserPromptSubmit[1].hooks[0]).toEqual({ type: 'command', command: 'npx -y tokleak@0.4.1 hook user-prompt-submit', timeout: 10 });
-    expect(s.hooks.SessionStart[0].matcher).toBe('resume');
+    expect(s.hooks.SessionStart[0].matcher).toBe('resume|compact');
 
     const st = await guardStatus(file);
-    expect(st.hooks.sort()).toEqual(['SessionStart', 'UserPromptSubmit']);
+    expect(st.hooks.sort()).toEqual(['PostToolUse', 'PostToolUseFailure', 'PreToolUse', 'SessionStart', 'UserPromptSubmit']);
     expect(st.statusline).toBe(false);
 
     expect(await uninstallGuards(file)).toBe(true);
@@ -266,7 +266,7 @@ describe('doctor', () => {
     const io = { stdout: '', stderr: '' };
     const handle: Io = { out: (s) => (io.stdout += s), err: (s) => (io.stderr += s), cwd: '/work/doc', color: false };
     expect(await main(['doctor', '--claude-dir', root, '--command', 'tokleak', '--since', '3650d'], handle)).toBe(0);
-    expect(io.stdout).toContain('Warn before a prompt re-writes an expired cache');
+    expect(io.stdout).toContain('Install tokleak\'s guards');
     expect(io.stdout).toContain('CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=100000');
     expect(io.stdout).toContain('status line');
     expect(io.stdout).toContain('agent rule');
@@ -289,7 +289,7 @@ describe('doctor', () => {
     // Everything applied: a second run finds nothing left to change in settings.
     io.stdout = '';
     await main(['doctor', '--claude-dir', root, '--since', '3650d'], handle);
-    expect(io.stdout).not.toContain('Warn before a prompt');
+    expect(io.stdout).not.toContain("tokleak's guards");
 
     io.stdout = '';
     await main(['doctor', '--undo'], handle);
@@ -356,12 +356,12 @@ describe('cli subcommands', () => {
     expect((await run(['guard'])).code).toBe(1);
     expect((await run(['guard', '--help'])).stdout).toContain('guard install');
     const inst = await run(['guard', 'install', '--claude-dir', claude, '--command', 'tokleak', '--statusline']);
-    expect(inst.stdout).toContain('Resume guard installed');
+    expect(inst.stdout).toContain('Guards installed');
     expect(inst.stdout).toContain('Status line set');
     await run(['guard', 'install', '--project', '--command', 'tokleak'], undefined, project);
     expect(existsSync(join(project, '.claude', 'settings.json'))).toBe(true);
     const st = await run(['guard', 'status', '--claude-dir', claude], undefined, project);
-    expect(st.stdout).toContain('hooks: SessionStart, UserPromptSubmit, status line');
+    expect(st.stdout).toContain('hooks: SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, status line');
     expect(st.stdout).toContain('resume guard: enabled');
     expect(st.stdout).toContain('interventions: 0');
     expect((await run(['guard', 'uninstall', '--claude-dir', claude])).stdout).toContain('Removed');

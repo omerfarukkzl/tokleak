@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Report } from './analyze';
 import { DEFAULT_DETECTOR_OPTIONS, fmtTokens, type Finding } from './detectors/types';
-import { installGuards, setSettings, type GuardStatus } from './guard/install';
+import { HOOK_COUNT, installGuards, setSettings, type GuardStatus } from './guard/install';
 import type { BackupSet } from './guard/store';
 
 export const RULES_BEGIN = '<!-- tokleak:begin -->';
@@ -99,14 +99,25 @@ export function prescribe(input: DoctorInput): Prescription[] {
   const breakUsd = sum(breaks);
   const settingsFile = settings.file;
 
-  if (breaks.length && settings.hooks.length < 2) {
+  // Waste the tool guards (G3 trim, G4 re-read, G5 retry) act on, in Claude Code sessions.
+  const claudeIds = new Set(report.sessions.filter((s) => s.agent === 'claude-code').map((s) => s.id));
+  const toolFindings = report.findings.filter(
+    (f) => claudeIds.has(f.sessionId) && (f.detector === 'huge-output' || f.detector === 'reread' || f.detector === 'retry-loop'),
+  );
+  const toolUsd = sum(toolFindings);
+  if ((breaks.length || toolUsd >= MIN_USD) && settings.hooks.length < HOOK_COUNT) {
+    const parts: string[] = [];
+    if (breaks.length) parts.push(`${breaks.length} prompts after a break re-wrote the whole context (${usd(breakUsd)})`);
+    if (toolUsd >= MIN_USD) parts.push(`long outputs, re-reads and retry loops cost ${usd(toolUsd)}`);
     out.push({
-      usd: breakUsd,
+      usd: breakUsd + toolUsd * 0.5,
       p: {
         id: 'resume-guard',
-        title: 'Warn before a prompt re-writes an expired cache',
-        evidence: `${breaks.length} prompts after a break re-wrote the whole context (${usd(breakUsd)} in ${input.days} days).`,
-        change: `Add tokleak's resume guard hooks to ${settingsFile}: the first prompt after the cache expired is held once with its cost.`,
+        title: settings.hooks.length ? "Update tokleak's guards" : "Install tokleak's guards",
+        evidence: `In ${input.days} days: ${parts.join('; ')}.`,
+        change:
+          `Add tokleak's hooks to ${settingsFile}: hold the first prompt after the cache expired (with its cost), ` +
+          'trim long tool outputs (full text kept in a file), stop unchanged re-reads and flag repeated failures.',
         apply: async (b) => {
           await installGuards(settingsFile, { base, backups: b });
         },

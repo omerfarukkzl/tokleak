@@ -8,13 +8,19 @@ const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.i
 
 /** Claude Code hook events the guards use, with the tokleak sub-command and matcher for each. */
 const HOOKS: { event: string; arg: string; matcher?: string }[] = [
-  { event: 'SessionStart', arg: 'session-start', matcher: 'resume' },
+  { event: 'SessionStart', arg: 'session-start', matcher: 'resume|compact' },
   { event: 'UserPromptSubmit', arg: 'user-prompt-submit' },
+  { event: 'PreToolUse', arg: 'pre-tool-use', matcher: 'Read' },
+  { event: 'PostToolUse', arg: 'post-tool-use', matcher: 'Bash|mcp__.*' },
+  { event: 'PostToolUseFailure', arg: 'post-tool-use-failure', matcher: 'Bash' },
 ];
+
+/** Number of hook events a complete install has. */
+export const HOOK_COUNT = HOOKS.length;
 
 /** True for hook commands tokleak wrote (any install method). */
 export const isTokleakHookCommand = (cmd: unknown): boolean =>
-  typeof cmd === 'string' && /tokleak/.test(cmd) && /\shook\s+(session-start|user-prompt-submit)\b/.test(cmd);
+  typeof cmd === 'string' && /tokleak/.test(cmd) && /\shook\s+(session-start|user-prompt-submit|pre-tool-use|post-tool-use|post-tool-use-failure)\b/.test(cmd);
 
 export const isTokleakStatusline = (v: unknown): boolean =>
   isObj(v) && typeof v.command === 'string' && /tokleak/.test(v.command) && /\sstatusline\b/.test(v.command);
