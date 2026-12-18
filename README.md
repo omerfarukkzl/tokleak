@@ -192,7 +192,7 @@ did and trimmed outputs (deleted after 7 days) stay in `~/.tokleak`. Settings an
 ## Roadmap
 
 See [docs/PLAN-v0.4.md](docs/PLAN-v0.4.md): Codex guards and `tokleak gain` to measure the
-savings (v0.6). Older ideas are in [docs/DESIGN.md](docs/DESIGN.md).
+savings (v0.7). Older ideas are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Contributing
 
