@@ -32,7 +32,7 @@ function readKey(c: ToolCall): { path: string; key: string } | undefined {
  * Redundant reads: the same file (and range) read again while the earlier copy is still in
  * context and the file was not edited in between.
  */
-export const rereadDetector: Detector = ({ session, prices }) => {
+export const rereadDetector: Detector = ({ session, prices, redact }) => {
   const model = dominantModel(session);
   const calls = [...session.toolCalls].sort((a, b) => a.requestIndex - b.requestIndex);
   const lastRead = new Map<string, ToolCall>();
@@ -53,7 +53,7 @@ export const rereadDetector: Detector = ({ session, prices }) => {
       const f: Finding = {
         detector: 'reread',
         sessionId: session.id,
-        title: `${describeCall(c)} read again unchanged (${fmtTokens(c.resultTokens)} tok)`,
+        title: `${describeCall(c, 60, redact)} read again unchanged (${fmtTokens(c.resultTokens)} tok)`,
         wastedTokens: wasted,
         toolCallIds: [prev.id, c.id],
         fix: 'The file is still in context; refer back to it, or note the needed lines instead of re-reading.',

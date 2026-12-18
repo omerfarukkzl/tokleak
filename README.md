@@ -154,6 +154,7 @@ npx tokleak --flat              # individual findings instead of patterns
 | `--flat` | off | list individual findings instead of patterns |
 | `--detectors <ids>` | all | comma-separated |
 | `--no-subagents` | off | skip subagent transcripts |
+| `--redact` | off | replace paths with `…/file`, command arguments with `…`, and session titles with their short id |
 | `--json` | off | machine-readable report |
 | `--pricing <file>` | built-in | JSON map of model prefix → `{input, output, cacheRead, cacheWrite}` in USD per million tokens |
 | `--claude-dir <dir>` | `$CLAUDE_CONFIG_DIR` or `~/.claude` | |

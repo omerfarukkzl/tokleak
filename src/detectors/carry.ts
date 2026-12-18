@@ -7,7 +7,7 @@ export const carryTitle = (label: string, tokens: number, turns: number): string
  * Context carry: a large tool result stays in the context window and is billed again
  * (as cache reads) on every later request. Trimming it to what was needed avoids that.
  */
-export const carryDetector: Detector = ({ session, prices, options }) => {
+export const carryDetector: Detector = ({ session, prices, options, redact }) => {
   const model = dominantModel(session);
   const findings: Finding[] = [];
   for (const call of session.toolCalls) {
@@ -18,7 +18,7 @@ export const carryDetector: Detector = ({ session, prices, options }) => {
     const f: Finding = {
       detector: 'carry',
       sessionId: session.id,
-      title: carryTitle(describeCall(call), call.resultTokens, turns),
+      title: carryTitle(describeCall(call, 60, redact), call.resultTokens, turns),
       turns,
       wastedTokens: avoidable,
       toolCallIds: [call.id],

@@ -3,7 +3,14 @@ import { carryDetector } from './detectors/carry';
 import { hugeOutputDetector } from './detectors/hugeOutput';
 import { rereadDetector } from './detectors/reread';
 import { retryLoopDetector } from './detectors/retryLoop';
-import { DEFAULT_DETECTOR_OPTIONS, dominantModel, type Detector, type DetectorOptions, type Finding } from './detectors/types';
+import {
+  DEFAULT_DETECTOR_OPTIONS,
+  dominantModel,
+  redactPath,
+  type Detector,
+  type DetectorOptions,
+  type Finding,
+} from './detectors/types';
 import { addUsage, emptyUsage, totalTokens, type Session, type Usage } from './model';
 import { groupFindings, patternOf, type Pattern } from './patterns';
 import { PriceBook } from './pricing';
@@ -55,6 +62,7 @@ export interface AnalyzeOptions {
   prices?: PriceBook;
   detectors?: string[];
   detectorOptions?: Partial<DetectorOptions>;
+  redact?: boolean;
 }
 
 export function analyze(sessions: Session[], opts: AnalyzeOptions = {}): Report {
@@ -80,7 +88,9 @@ export function analyze(sessions: Session[], opts: AnalyzeOptions = {}): Report 
       const c = prices.cost(r.model, r.usage);
       cost = c === undefined || cost === undefined ? undefined : cost + c;
     }
-    const own = withoutDoubleCounting(active.flatMap((d) => d({ session, prices, options })));
+    const own = withoutDoubleCounting(
+      active.flatMap((d) => d({ session, prices, options, redact: Boolean(opts.redact) })),
+    );
     const calls = new Map(session.toolCalls.map((c) => [c.id, c]));
     for (const f of own) {
       const call = calls.get(f.toolCallIds.at(-1) ?? '');
@@ -102,8 +112,8 @@ export function analyze(sessions: Session[], opts: AnalyzeOptions = {}): Report 
       totalTokens: totalTokens(usage),
       wastedTokens,
     };
-    if (session.project) s.project = session.project;
-    if (session.title) s.title = session.title;
+    if (session.project) s.project = opts.redact ? redactPath(session.project) : session.project;
+    if (session.title) s.title = opts.redact ? session.id.slice(0, 8) : session.title;
     if (session.parentId) s.parentId = session.parentId;
     if (session.startedAt) s.startedAt = session.startedAt;
     if (cost !== undefined) s.costUsd = cost;
