@@ -6,7 +6,6 @@ import { retryLoopDetector } from './detectors/retryLoop';
 import {
   DEFAULT_DETECTOR_OPTIONS,
   dominantModel,
-  redactPath,
   type Detector,
   type DetectorOptions,
   type Finding,
@@ -112,7 +111,7 @@ export function analyze(sessions: Session[], opts: AnalyzeOptions = {}): Report 
       totalTokens: totalTokens(usage),
       wastedTokens,
     };
-    if (session.project) s.project = opts.redact ? redactPath(session.project) : session.project;
+    if (session.project && !opts.redact) s.project = session.project; // even the folder name can name a client
     if (session.title) s.title = opts.redact ? session.id.slice(0, 8) : session.title;
     if (session.parentId) s.parentId = session.parentId;
     if (session.startedAt) s.startedAt = session.startedAt;
