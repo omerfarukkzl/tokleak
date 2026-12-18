@@ -170,7 +170,8 @@ describe('redact', () => {
     expect(await main(['--session', file, '--json', '--redact'], c.handle)).toBe(0);
     const report = JSON.parse(c.io.stdout);
     expect(report.sessions[0].title).toBe('sess-sec');
-    expect(report.sessions[0].project).toBe('…/private-repo');
+    expect(report.sessions[0].project).toBeUndefined();
+    expect(c.io.stdout).not.toContain('private-repo');
     const titles = report.findings.map((f: { title: string }) => f.title).join('\n');
     expect(titles).toContain('Read: …/app.ts');
     expect(titles).toContain('Bash: curl …');
