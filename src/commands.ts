@@ -7,6 +7,7 @@ import { analyze } from './analyze';
 import type { Io } from './cli';
 import { parseDuration, VERSION } from './cli';
 import { prescribe, renderDoctor } from './doctor';
+import { compareWindows, guardGains, installedAt, renderGain, type GainReport } from './gain';
 import { fmtTokens } from './detectors/types';
 import { readStdinJson, runHookSafely } from './guard/hook';
 import { defaultBaseCommand, guardStatus, installGuards, settingsPath, uninstallGuards } from './guard/install';
@@ -14,7 +15,7 @@ import { BackupSet, loadConfig, readEvents, tokleakHome, undoLatest } from './gu
 import { loadSessions } from './load';
 import { renderStatusline } from './statusline';
 
-export const SUBCOMMANDS = ['hook', 'statusline', 'guard', 'doctor'] as const;
+export const SUBCOMMANDS = ['hook', 'statusline', 'guard', 'doctor', 'gain'] as const;
 
 const GUARD_HELP = `Usage
   tokleak guard install [--project] [--statusline] [--command <cmd>]
@@ -68,6 +69,8 @@ export async function runSubcommand(cmd: string, argv: string[], io: Io): Promis
       return guardCmd(argv, io);
     case 'doctor':
       return doctorCmd(argv, io);
+    case 'gain':
+      return gainCmd(argv, io);
     default:
       throw new Error(`Unknown command: ${cmd}`);
   }
@@ -209,5 +212,56 @@ async function doctorCmd(argv: string[], io: Io): Promise<number> {
     io.out(`✓ ${p.title}\n`);
   }
   io.out(`Backups: ${backups.dir}\nUndo with: tokleak doctor --undo\n`);
+  return 0;
+}
+
+const GAIN_HELP = `Usage
+  tokleak gain [--since 30d] [--json]
+
+Shows what the guards did and an estimate of what each saved, then compares avoidable cost per
+session before and after the guards were installed (two windows of equal length).
+
+Options
+  --since <dur>      longest window on each side of the install date (default 30d)
+  --json             machine-readable output
+  --claude-dir <dir> Claude Code config dir
+  --codex-dir <dir>  Codex home
+`;
+
+async function gainCmd(argv: string[], io: Io): Promise<number> {
+  const { values } = parseArgs({
+    args: argv,
+    allowPositionals: false,
+    options: {
+      since: { type: 'string', default: '30d' },
+      json: { type: 'boolean', default: false },
+      'claude-dir': { type: 'string' },
+      'codex-dir': { type: 'string' },
+      help: { type: 'boolean', short: 'h', default: false },
+    },
+  });
+  if (values.help) {
+    io.out(GAIN_HELP);
+    return 0;
+  }
+  const now = Date.now();
+  const events = await readEvents();
+  const installed = await installedAt(events);
+  const report: GainReport = { guards: [] };
+  if (installed !== undefined) {
+    report.installedAt = installed;
+    const windowMs = Math.min(parseDuration(values.since), Math.max(now - installed, 3_600_000));
+    // Sessions from the start of the "before" window; file mtimes are the filter, so this is a superset.
+    const sessions = await loadSessions({
+      agent: 'all',
+      sinceMs: now - (installed - windowMs),
+      claudeDir: values['claude-dir'] ?? claudeHome(),
+      codexDir: values['codex-dir'] ?? codexHome(),
+    });
+    report.guards = guardGains(events.filter((e) => Date.parse(e.ts) >= installed - windowMs), sessions);
+    report.comparison = compareWindows(sessions, installed, windowMs);
+  }
+  if (values.json) io.out(`${JSON.stringify({ version: VERSION, ...report }, null, 2)}\n`);
+  else io.out(renderGain(report, now));
   return 0;
 }

@@ -6,3 +6,4 @@ export { renderTerminal } from './report/terminal';
 export type { Finding, DetectorId, DetectorOptions } from './detectors/types';
 export type { Session, ToolCall, ModelRequest, Usage, AgentKind } from './model';
 export { groupFindings, patternOf, commandHead, fileGlob, type Pattern } from './patterns';
+export { guardGains, compareWindows, renderGain, type GainReport, type GuardGain, type Comparison } from './gain';

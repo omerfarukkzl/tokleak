@@ -2,6 +2,7 @@ import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BackupSet } from './store';
 import { readJson, writeJson } from './store';
+import { recordInstall } from '../gain';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -107,6 +108,7 @@ export async function installGuards(file: string, opts: InstallOptions): Promise
     } else statusline = 'kept-existing';
   }
   await writeJson(file, settings);
+  if (addHooks) await recordInstall().catch(() => undefined);
   return { file, hooks: addHooks ? HOOKS.map((h) => h.event) : [], statusline };
 }
 
