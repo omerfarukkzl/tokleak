@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - `tokleak gain`: what each guard intervention saved (estimated from the session transcript; a held prompt that was sent again anyway counts as no saving), and avoidable cost per session before vs after the guards were installed, per waste class. `guard install` now records the install date; older installs fall back to the first backup set.
 
 ### Changed
+- README: shorter, with a three-step overview and tables; guard details moved to docs/GUARDS.md and the full option reference to docs/USAGE.md.
 - README: a hook run through `npx` takes about 0.8 s; install globally for about 0.1 s.
 
 ## [0.6.0] - 2026-12-18
