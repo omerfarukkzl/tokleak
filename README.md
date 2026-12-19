@@ -85,7 +85,8 @@ or a run longer than 2 s lets the prompt through.
   ask you instead of running it again.
 
 Each guard has its settings under `guards.trim`, `guards.reread` and `guards.retry` in
-`~/.tokleak/config.json` (`"enabled": false` turns one off). A hook takes about 0.1 s.
+`~/.tokleak/config.json` (`"enabled": false` turns one off). A hook takes about 0.1 s when tokleak is installed globally (`npm i -g tokleak`, then
+`tokleak guard install`); through `npx` each run takes about 0.8 s.
 
 **Status line.** `npx tokleak guard install --statusline` (or `doctor --apply`) shows how long the
 cache stays warm, so you can `/compact` before you step away:
@@ -94,6 +95,31 @@ cache stays warm, so you can `/compact` before you step away:
 ctx 214k · cache 38m · $3.10 · last miss: model switch
 ctx 56k · cache cold: next prompt rewrites 56k ≈ $0.45 · $0.22
 ```
+
+**Did it work?** `npx tokleak gain` shows what each guard did and an estimate of what it saved,
+then compares avoidable cost per session before and after the install (two windows of equal
+length, per waste class):
+
+```
+tokleak gain · guards installed 2026-12-19 (7 days ago)
+
+Guard interventions
+  resume     ~$5.10  3 prompts held (1 sent anyway)
+  trim       ~$0.84  22 outputs trimmed, 140k tokens kept out
+  reread     ~$0.12  4 re-reads stopped, 18k tokens
+  retry              2 repeated failures flagged
+  total      ~$6.06  estimated saving
+
+Before vs after install (7 days each, avoidable cost per session)
+                            before     after  change
+  Resume after a break       $1.42     $0.38    −73%
+  Large tool outputs         $0.21     $0.12    −43%
+  Avoidable, total           $1.70     $0.55    −68%
+  Sessions                      61        58
+```
+
+<sub>Illustrative numbers. A held prompt that was sent again anyway counts as no saving; the
+comparison also moves with how you worked each week, so read it next to the interventions.</sub>
 
 **Doctor** also lowers Claude Code's idle-compaction threshold to 100k tokens (by default it only
 compacts idle sessions above 200k) and writes agent rules for your top patterns (long shell output,
@@ -191,8 +217,7 @@ did and trimmed outputs (deleted after 7 days) stay in `~/.tokleak`. Settings an
 
 ## Roadmap
 
-See [docs/PLAN-v0.4.md](docs/PLAN-v0.4.md): Codex guards and `tokleak gain` to measure the
-savings (v0.7). Older ideas are in [docs/DESIGN.md](docs/DESIGN.md).
+See [docs/PLAN-v0.4.md](docs/PLAN-v0.4.md): next up are Codex guards (v0.7). Older ideas are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Contributing
 

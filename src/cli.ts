@@ -15,6 +15,7 @@ Usage
   npx tokleak doctor             propose setup changes for the waste found (--apply to make them)
   npx tokleak guard install      warn before a prompt re-writes an expired cache (Claude Code)
   npx tokleak statusline         status line: context, cache time left, cost (Claude Code)
+  npx tokleak gain               what the guards saved, and before vs after install
 
 Options
   --all              analyze every project, not just the current directory
