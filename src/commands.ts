@@ -16,7 +16,9 @@ import { readSessionTail } from './guard/tail';
 import { CONFIG_KEYS, setConfigValue } from './config';
 import { loadSessions } from './load';
 import { renderStatusline } from './statusline';
-import { buildUsage } from './usage';
+import { buildUsageFromPoints, usagePoints } from './usage';
+import { cachedSummaries } from './usageCache';
+import { createHash } from 'node:crypto';
 
 export const SUBCOMMANDS = ['hook', 'statusline', 'guard', 'doctor', 'gain', 'config', 'usage'] as const;
 
@@ -355,21 +357,26 @@ async function usageCmd(argv: string[], io: Io): Promise<number> {
     return 0;
   }
   const now = usageNow();
-  const files = await discoverClaudeSessions(values['claude-dir'] ?? claudeHome(), { sinceMs: now - 7 * 86_400_000 });
-  const sessions = await Promise.all(files.map((f) => parseClaudeSession(f.file, f.parentId)));
-  let latest: Parameters<typeof buildUsage>[1] = null;
-  const mains = files
-    .map((f, i) => ({ f, s: sessions[i]! }))
-    .filter((x) => !x.f.parentId)
-    .sort((a, b) => b.f.mtimeMs - a.f.mtimeMs);
-  for (const { f, s } of mains) {
+  const claudeDir = values['claude-dir'] ?? claudeHome();
+  const files = await discoverClaudeSessions(claudeDir, { sinceMs: now - 7 * 86_400_000 });
+  // One cache per Claude dir, so tests and other dirs never share entries.
+  const cacheFile = join(tokleakHome(), 'cache', `usage-${createHash('sha1').update(claudeDir).digest('hex').slice(0, 12)}.json`);
+  const summaries = await cachedSummaries(files, cacheFile, async (file, parentId) => {
+    const s = await parseClaudeSession(file, parentId);
+    return { sessionId: s.id, ...(s.project ? { project: s.project } : {}), points: usagePoints([s]) };
+  });
+  let latest: Parameters<typeof buildUsageFromPoints>[1] = null;
+  const mains = files.filter((f) => !f.parentId).sort((a, b) => b.mtimeMs - a.mtimeMs);
+  for (const f of mains) {
     const tail = await readSessionTail(f.file).catch(() => undefined);
-    if (tail) {
-      latest = { session: s, tail };
+    const s = summaries.get(f.file);
+    if (tail && s) {
+      latest = { sessionId: s.sessionId, ...(s.project ? { project: s.project } : {}), tail };
       break;
     }
   }
-  const report = buildUsage(sessions, latest, (await loadConfig()).plan, now);
+  const points = [...summaries.values()].flatMap((s) => s.points);
+  const report = buildUsageFromPoints(points, latest, (await loadConfig()).plan, now);
   if (values.json) {
     io.out(`${JSON.stringify({ version: VERSION, ...report }, null, 2)}\n`);
     return 0;

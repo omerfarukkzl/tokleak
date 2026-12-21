@@ -84,7 +84,19 @@ export function buildUsage(
   now: number,
   prices = new PriceBook(),
 ): UsageReport {
-  const points = usagePoints(sessions);
+  const l = latest
+    ? { sessionId: latest.session.id, ...(latest.session.project ? { project: latest.session.project } : {}), tail: latest.tail }
+    : null;
+  return buildUsageFromPoints(usagePoints(sessions), l, plan, now, prices);
+}
+
+export function buildUsageFromPoints(
+  points: UsagePoint[],
+  latest: { sessionId: string; project?: string; tail: SessionTail } | null,
+  plan: PlanConfig,
+  now: number,
+  prices = new PriceBook(),
+): UsageReport {
   const win = currentWindow(points, now);
   const window = win
     ? {
@@ -101,8 +113,8 @@ export function buildUsage(
     const last = Date.parse(latest.tail.lastResponseAt);
     const ttlMs = latest.tail.ttl === '1h' ? HOUR : 5 * 60_000;
     latestOut = {
-      sessionId: latest.session.id,
-      ...(latest.session.project ? { project: basename(latest.session.project) } : {}),
+      sessionId: latest.sessionId,
+      ...(latest.project ? { project: basename(latest.project) } : {}),
       lastResponseAt: latest.tail.lastResponseAt,
       ttl: latest.tail.ttl,
       expiresAt: new Date(last + ttlMs).toISOString(),

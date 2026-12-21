@@ -33,6 +33,18 @@ final class CLITests: XCTestCase {
         XCTAssertEqual(p.tokleak, "/custom/tokleak")
     }
 
+    func testResolverKeepsToolsFoundWhenAnotherIsMissing() async throws {
+        // `command -v a b c` exits 1 when any one is missing; the ones found must still count.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tokleak-resolve-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let node = dir.appendingPathComponent("node")
+        try "#!/bin/sh\n".write(to: node, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: node.path)
+        // A login shell may put other folders first, so any node counts; tokleak stays missing.
+        let p = await PathResolver(shell: "/bin/zsh", override: nil, runner: ProcessRunner(pathPrefix: [dir.path])).resolve()
+        XCTAssertNotNil(p.node)
+    }
+
     func testUsesTokleakWhenFound() async throws {
         let runner = FakeRunner(.success(try Fixture.data("usage")))
         let cli = TokleakCLI(paths: ToolPaths(tokleak: "/bin/tokleak", node: nil, npx: "/bin/npx"), runner: runner, pinnedVersion: "0.8.0")

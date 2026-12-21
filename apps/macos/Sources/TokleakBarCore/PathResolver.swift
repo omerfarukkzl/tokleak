@@ -52,7 +52,8 @@ public actor PathResolver {
 
     public func resolve() async -> ToolPaths {
         if let cached { return cached }
-        let out = (try? await runner.run([shell, "-lc", "command -v tokleak node npx"], timeout: 5)) ?? Data()
+        // `command -v` exits 1 when any tool is missing; `; true` keeps the ones it found.
+        let out = (try? await runner.run([shell, "-lc", "command -v tokleak node npx; true"], timeout: 5)) ?? Data()
         var paths = parseCommandV(String(decoding: out, as: UTF8.self))
         if let override { paths.tokleak = override }
         cached = paths
