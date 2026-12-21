@@ -23,6 +23,7 @@ public final class Store: ObservableObject {
     public static let guardIds = ["resume", "trim", "reread", "retry"]
     static let popoverTTL: TimeInterval = 5 * 60
     static let notFoundBackoff: TimeInterval = 60
+    static let liveTTL: TimeInterval = 5 * 60
 
     @Published public private(set) var usage: UsageReport?
     @Published public private(set) var guards: GuardStatusReport?
@@ -38,6 +39,11 @@ public final class Store: ObservableObject {
     var client: TokleakClient
     let clock: () -> Date
     var popoverFetchedAt: Date?
+    var liveFetchedAt: Date?
+    /// Set only while the user has live limits turned on; nil means never ask Anthropic.
+    public var limits: LimitsSource? {
+        didSet { if limits == nil { live = nil; liveFetchedAt = nil } }
+    }
     var blockedUntil: Date?
 
     public init(client: TokleakClient, now: @escaping () -> Date = Date.init) {
@@ -60,6 +66,21 @@ public final class Store: ObservableObject {
             ok()
         } catch {
             fail(error)
+        }
+        await refreshLive()
+    }
+
+    /// At most once per 5 minutes. The app's timers stop while the screen sleeps, so this does too.
+    func refreshLive() async {
+        guard let limits else { live = nil; return }
+        if let at = liveFetchedAt, clock().timeIntervalSince(at) < Self.liveTTL { return }
+        liveFetchedAt = clock()
+        do {
+            live = try await limits.fetch()
+        } catch {
+            live = nil
+            let reason = (error as? LimitsError)?.description ?? "request failed"
+            lastError = "live limits unavailable: \(reason)"
         }
     }
 

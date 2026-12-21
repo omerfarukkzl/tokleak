@@ -36,7 +36,7 @@ struct SettingsView: View {
 
             Divider()
             Toggle("Show real plan limits", isOn: $model.liveLimitsEnabled)
-            Text("Off by default. When on, the app reads Claude Code's sign-in from the Keychain (read only) and asks Anthropic for your 5-hour and weekly usage, at most every 5 minutes. Nothing else leaves your Mac.")
+            Text("Off by default. When on, the app reads Claude Code's sign-in from the Keychain (read only) and asks Anthropic for your 5-hour and weekly usage, at most every 5 minutes. macOS asks once to allow the Keychain read. The token is never saved or logged, and nothing else leaves your Mac.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

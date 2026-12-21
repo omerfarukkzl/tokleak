@@ -36,7 +36,13 @@ final class AppModel: ObservableObject {
     let store: Store
     @Published var paths = ToolPaths(tokleak: nil, node: nil, npx: nil)
     @AppStorage("tokleakPath") var tokleakPath = ""
-    @AppStorage("liveLimits") var liveLimitsEnabled = false
+    /// Off by default. When on, the store asks Anthropic for real plan limits (see Limits.swift).
+    @Published var liveLimitsEnabled = UserDefaults.standard.bool(forKey: "liveLimits") {
+        didSet {
+            UserDefaults.standard.set(liveLimitsEnabled, forKey: "liveLimits")
+            applyLiveLimits()
+        }
+    }
 
     private var labelTimer: Timer?
     private var tickTimer: Timer?
@@ -46,6 +52,7 @@ final class AppModel: ObservableObject {
         NSApplication.shared.setActivationPolicy(.accessory)
         let placeholder = TokleakCLI(paths: ToolPaths(tokleak: nil, node: nil, npx: nil), runner: ProcessRunner(), pinnedVersion: Self.pinnedVersion)
         store = Store(client: placeholder)
+        applyLiveLimits()
         observeSleep()
         Task { await self.resolvePaths() }
     }
@@ -59,6 +66,13 @@ final class AppModel: ObservableObject {
             NSLog("tokleak: %@ (tokleak=%@, node=%@)", error, resolved.tokleak ?? "-", resolved.node ?? "-")
         }
         startTimers()
+    }
+
+    func applyLiveLimits() {
+        store.limits = liveLimitsEnabled
+            ? LiveClaudeLimits(tokens: KeychainTokenProvider(), http: URLSessionHTTP(), userAgent: "tokleak-bar/\(Self.pinnedVersion)")
+            : nil
+        Task { await store.refreshLabel() }
     }
 
     func startTimers() {
