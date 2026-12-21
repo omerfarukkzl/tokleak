@@ -86,6 +86,12 @@ describe('buildUsage', () => {
     expect(r5m.latest?.contextTokens).toBe(120_000);
   });
 
+  it('never reports more cache time than the lifetime when the response is newer than now', () => {
+    const s = session('a', [hm(11, 59)]);
+    const r = buildUsage([s], { session: s, tail: tail(hm(12) + 5_000, '1h') }, noPlan, hm(12), prices);
+    expect(r.latest?.cacheSecondsLeft).toBe(3600);
+  });
+
   it('gives a window percentage only with a budget', () => {
     const s = session('a', [hm(11)]);
     const cost = prices.cost('claude-opus-5-5', u())!;

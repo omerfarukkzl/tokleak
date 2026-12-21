@@ -35,7 +35,7 @@
 
 ## Part A: CLI (ships as tokleak 0.8.0)
 
-### Task A1: `tokleak config get/set` and the plan setting
+### Task 1 (A1): `tokleak config get/set` and the plan setting
 
 **Files:**
 - Modify: `src/guard/store.ts` (Config gets `plan`; `loadConfig` reads it)
@@ -63,7 +63,7 @@
 - [ ] **Step 4: Run** `npx vitest run` → all pass (111 + new).
 - [ ] **Step 5: Commit** `feat: add tokleak config get/set`
 
-### Task A2: usage core (5-hour window, week, latest session)
+### Task 2 (A2): usage core (5-hour window, week, latest session)
 
 **Files:**
 - Create: `src/usage.ts`
@@ -93,7 +93,7 @@ Window rule (ccusage-style, my call from the spec): sort points by time; a windo
 - [ ] **Step 4: Run** `npx vitest run` → all pass.
 - [ ] **Step 5: Commit** `feat: compute 5-hour window usage`
 
-### Task A3: `usage --json`, `guard status --json`, schema field, docs
+### Task 3 (A3): `usage --json`, `guard status --json`, schema field, docs
 
 **Files:**
 - Modify: `src/commands.ts` (`usage` subcommand; `--json` on `guard status`)
@@ -129,7 +129,7 @@ Window rule (ccusage-style, my call from the spec): sort points by time; a windo
 
 Built as a Swift package (my call: buildable with `swift build`/`swift test` and openable in Xcode, no `.xcodeproj` to hand-edit). `build.sh` wraps the executable into a `.app`.
 
-### Task B1: package, JSON models, menu bar label
+### Task 4 (B1): package, JSON models, menu bar label
 
 **Files:**
 - Create: `apps/macos/Package.swift` (targets `TokleakBarCore` library, `TokleakBar` executable, `TokleakBarCoreTests`)
@@ -152,7 +152,7 @@ Label rules: no usage or `window == nil` and no live → `"—"`; live present �
 - [ ] **Step 4: Run** `swift test` → PASS.
 - [ ] **Step 5: Commit** `feat(macos): JSON models and menu bar label`
 
-### Task B2: running the CLI
+### Task 5 (B2): running the CLI
 
 **Files:**
 - Create: `apps/macos/Sources/TokleakBarCore/CLI.swift`, `PathResolver.swift`
@@ -173,7 +173,7 @@ Label rules: no usage or `window == nil` and no live → `"—"`; live present �
 - [ ] **Step 4: Run** `swift test` → PASS.
 - [ ] **Step 5: Commit** `feat(macos): run the tokleak CLI`
 
-### Task B3: the app (menu bar, popover, guards, settings, refresh)
+### Task 6 (B3): the app (menu bar, popover, guards, settings, refresh)
 
 **Files:**
 - Create: `apps/macos/Sources/TokleakBarCore/Store.swift` (refresh logic, testable)
@@ -192,7 +192,7 @@ Behavior: label refresh every 30 s (`Timer`), paused on `NSWorkspace.screensDidS
 - [ ] **Step 4: Run** `swift test && swift build -c release` → PASS; `swift run TokleakBar` shows the item in the menu bar with real data (manual check, screenshot attached to the PR).
 - [ ] **Step 5: Commit** `feat(macos): menu bar app`
 
-### Task B4: live plan limits (opt-in)
+### Task 7 (B4): live plan limits (opt-in)
 
 **Files:**
 - Create: `apps/macos/Sources/TokleakBarCore/Limits.swift`
@@ -214,7 +214,7 @@ Behavior: label refresh every 30 s (`Timer`), paused on `NSWorkspace.screensDidS
 - [ ] **Step 5: Run** `swift test` → PASS.
 - [ ] **Step 6: Commit** `feat(macos): opt-in live plan limits`
 
-### Task B5: build script and docs
+### Task 8 (B5): build script and docs
 
 **Files:**
 - Create: `apps/macos/build.sh`, `apps/macos/Info.plist`, `apps/macos/README.md`

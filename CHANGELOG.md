@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Added
+- `tokleak usage`: cost and tokens in the current 5-hour window and the last 7 days (Claude Code, all projects, subagents included), and how long the latest session's prompt cache stays warm. `--json` for UIs.
+- `tokleak config get|set`: read or change guard thresholds and the new `plan` setting without editing the file; unknown keys and bad values are rejected.
+- `tokleak guard status --json`.
+- JSON outputs carry `"schema": 1`; the contract is documented in docs/JSON.md.
+
 ## [0.7.0] - 2026-12-21
 
 ### Added

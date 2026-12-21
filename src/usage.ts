@@ -106,7 +106,8 @@ export function buildUsage(
       lastResponseAt: latest.tail.lastResponseAt,
       ttl: latest.tail.ttl,
       expiresAt: new Date(last + ttlMs).toISOString(),
-      cacheSecondsLeft: Math.max(0, Math.round((last + ttlMs - now) / 1000)),
+      // The session may have answered after `now` was taken; never report more than the lifetime.
+      cacheSecondsLeft: Math.min(ttlMs / 1000, Math.max(0, Math.round((last + ttlMs - now) / 1000))),
       contextTokens: latest.tail.contextTokens,
     };
   }
