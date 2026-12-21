@@ -44,7 +44,7 @@ re-sent 140 times, and what to change.
 |---|---|---|
 | **1. See** | `npx tokleak` | Where the tokens went, grouped by the habit behind them, with a fix for each |
 | **2. Fix** | `npx tokleak guard install` | Claude Code hooks that stop the waste while you work |
-| **3. Prove** | `npx tokleak gain` (v0.7) | What the guards saved, and avoidable cost before vs after install |
+| **3. Prove** | `npx tokleak gain` | What the guards saved, and avoidable cost before vs after install |
 
 `npx tokleak doctor` proposes setup changes for what it found (`--apply` makes them, with a backup).
 
@@ -94,7 +94,7 @@ All options, the library API and how the numbers are estimated: [docs/USAGE.md](
 | Agent | Report | Guards |
 |---|---|---|
 | Claude Code, incl. subagents | ✅ | ✅ |
-| Codex CLI | ✅ (tokens; prices via `--pricing`) | planned (v0.7) |
+| Codex CLI | ✅ (tokens; prices via `--pricing`) | planned |
 | Gemini CLI | planned ([#12](https://github.com/omerfarukkzl/tokleak/issues/12)) | |
 
 ## Privacy
