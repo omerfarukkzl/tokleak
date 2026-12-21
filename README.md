@@ -91,6 +91,11 @@ in [docs/JSON.md](docs/JSON.md).
 > Guards run as hooks. Install globally (`npm i -g tokleak`, then `tokleak guard install`) and each
 > hook takes about 0.1 s instead of 0.8 s through `npx`.
 
+## macOS menu bar app
+
+A menu bar app shows the current 5-hour window's cost, how long the prompt cache stays warm, and guard
+switches. Optional real plan limits, off by default. See [apps/macos](apps/macos/README.md).
+
 ## Supported agents
 
 | Agent | Report | Guards |
