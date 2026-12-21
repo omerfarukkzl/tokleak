@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "version": "0.8.0",
+  "installedAt": 1765900800000,
+  "guards": [
+    { "guard": "resume", "count": 5, "tokens": 900000, "usd": 8.4, "sentAnyway": 1 },
+    { "guard": "trim", "count": 30, "tokens": 400000, "usd": 3.1 },
+    { "guard": "reread", "count": 12, "tokens": 60000, "usd": 0.5 },
+    { "guard": "retry", "count": 4, "tokens": 9000 }
+  ]
+}

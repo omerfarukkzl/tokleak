@@ -61,7 +61,7 @@ exit with code 1 and a message on stderr.
 
 ## `tokleak gain --json`
 
-`{ schema, version, installedAt?, guards, comparison? }`. `guards[]` has one entry per guard with
+`{ schema, version, installedAt?, guards, comparison? }` (`installedAt` and `comparison.installedAt` are epoch milliseconds). `guards[]` has one entry per guard with
 interventions and estimated savings; `comparison` holds avoidable cost per session before and after
 install. Missing `installedAt` means the guards were never installed.
 

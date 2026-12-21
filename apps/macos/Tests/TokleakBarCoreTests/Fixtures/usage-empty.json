@@ -1,0 +1,23 @@
+{
+  "version": "0.7.0",
+  "schema": 1,
+  "now": "2026-12-21T08:52:06.880Z",
+  "window": null,
+  "week": {
+    "start": "2026-12-14T08:52:06.880Z",
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "costUsd": 0,
+    "requests": 0
+  },
+  "latest": null,
+  "plan": {
+    "id": "none",
+    "budgetUsd": 0,
+    "windowPercent": null
+  }
+}
