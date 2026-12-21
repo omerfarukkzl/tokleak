@@ -3,19 +3,23 @@ import XCTest
 
 final class FakeClient: TokleakClient, @unchecked Sendable {
     var usageResult: Result<UsageReport, Error>
-    var calls: [String] = []
+    // Store runs some calls in parallel (async let), so recording must be locked.
+    private let lock = NSLock()
+    private var recorded: [String] = []
+    var calls: [String] { lock.lock(); defer { lock.unlock() }; return recorded }
 
     init(usage: Result<UsageReport, Error>) { usageResult = usage }
+    private func record(_ c: String) { lock.lock(); recorded.append(c); lock.unlock() }
 
-    func usage() async throws -> UsageReport { calls.append("usage"); return try usageResult.get() }
+    func usage() async throws -> UsageReport { record("usage"); return try usageResult.get() }
     func guardStatus() async throws -> GuardStatusReport {
-        calls.append("guardStatus")
+        record("guardStatus")
         return try TokleakJSON.decode(GuardStatusReport.self, from: Fixture.data("guard-status"))
     }
-    func gain() async throws -> GainReport { calls.append("gain"); return try TokleakJSON.decode(GainReport.self, from: Fixture.data("gain-full")) }
-    func report24h() async throws -> WasteReport { calls.append("report"); return try TokleakJSON.decode(WasteReport.self, from: Fixture.data("report")) }
-    func configSet(_ key: String, _ value: String) async throws { calls.append("set \(key)=\(value)") }
-    func installGuards() async throws { calls.append("install") }
+    func gain() async throws -> GainReport { record("gain"); return try TokleakJSON.decode(GainReport.self, from: Fixture.data("gain-full")) }
+    func report24h() async throws -> WasteReport { record("report"); return try TokleakJSON.decode(WasteReport.self, from: Fixture.data("report")) }
+    func configSet(_ key: String, _ value: String) async throws { record("set \(key)=\(value)") }
+    func installGuards() async throws { record("install") }
 }
 
 final class TestClock: @unchecked Sendable {
