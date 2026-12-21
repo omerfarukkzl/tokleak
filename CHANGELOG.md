@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-21
+
 ### Added
 - `tokleak gain`: what each guard intervention saved (estimated from the session transcript; a held prompt that was sent again anyway counts as no saving), and avoidable cost per session before vs after the guards were installed, per waste class. `guard install` now records the install date; older installs fall back to the first backup set.
 
