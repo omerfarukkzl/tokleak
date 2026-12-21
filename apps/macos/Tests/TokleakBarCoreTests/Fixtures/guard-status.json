@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "version": "0.7.0",
+  "user": {
+    "file": "/private/tmp/claude-501/s/087827276557/scratchpad/fx.dEbb/empty/settings.json",
+    "exists": false,
+    "hooks": [],
+    "statusline": false
+  },
+  "config": {
+    "guards": {
+      "resume": {
+        "enabled": true,
+        "minUsd": 1,
+        "minTokens": 150000
+      },
+      "trim": {
+        "enabled": true,
+        "minTokens": 4000,
+        "headLines": 60,
+        "tailLines": 60,
+        "maxErrorLines": 40
+      },
+      "reread": {
+        "enabled": true,
+        "minTokens": 2000
+      },
+      "retry": {
+        "enabled": true,
+        "failures": 3
+      }
+    },
+    "plan": {
+      "id": "none",
+      "budgetUsd": 0
+    }
+  },
+  "interventions": 0
+}

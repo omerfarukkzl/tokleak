@@ -73,7 +73,7 @@ describe('output trim guard (G3)', () => {
     expect(await run('post-tool-use', { ...base, tool_response: { stdout: 'a\nb', stderr: '' } })).toBeUndefined();
     expect(await run('post-tool-use', { ...base, tool_response: { stdout: bigLog(), stderr: '', persistedOutputPath: '/x' } })).toBeUndefined();
     expect(await run('post-tool-use', { ...base, tool_response: { stdout: bigLog(), stderr: '', isImage: true } })).toBeUndefined();
-    await saveConfig({ guards: { ...DEFAULT_CONFIG.guards, trim: { ...cfg, enabled: false } } }, home);
+    await saveConfig({ ...DEFAULT_CONFIG, guards: { ...DEFAULT_CONFIG.guards, trim: { ...cfg, enabled: false } } }, home);
     expect(await run('post-tool-use', { ...base, tool_response: { stdout: bigLog(), stderr: '' } })).toBeUndefined();
   });
 
@@ -165,7 +165,7 @@ describe('retry loop guard (G5)', () => {
       expect(await run('post-tool-use-failure', { tool_name: 'Read', tool_input: { file_path: '/x' }, error: 'no' })).toBeUndefined();
       expect(await run('post-tool-use-failure', fail(`cmd ${i}`))).toBeUndefined();
     }
-    await saveConfig({ guards: { ...DEFAULT_CONFIG.guards, retry: { enabled: false, failures: 3 } } }, home);
+    await saveConfig({ ...DEFAULT_CONFIG, guards: { ...DEFAULT_CONFIG.guards, retry: { enabled: false, failures: 3 } } }, home);
     for (let i = 0; i < 3; i++) expect(await run('post-tool-use-failure', fail('b'))).toBeUndefined();
   });
 });

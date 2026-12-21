@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "version": "0.7.0",
+  "sessions": [
+    {
+      "id": "demo-session",
+      "agent": "claude-code",
+      "model": "claude-opus-5-5",
+      "requests": 67,
+      "toolCalls": 6,
+      "usage": {
+        "input": 670,
+        "output": 3350,
+        "cacheRead": 3223475,
+        "cacheWrite": 52945
+      },
+      "totalTokens": 3280440,
+      "wastedTokens": 2771500,
+      "project": "/home/dev/shop-api",
+      "title": "Fix flaky checkout test",
+      "startedAt": "2026-12-01T10:00:01.000Z",
+      "costUsd": 0.9791,
+      "wastedUsd": 0.7319
+    }
+  ],
+  "findings": [
+    {
+      "detector": "carry",
+      "sessionId": "demo-session",
+      "title": "Bash: npm test (24k tok) re-sent 65×",
+      "turns": 65,
+      "wastedTokens": 1495000,
+      "toolCallIds": [
+        "toolu_demo-session_1"
+      ],
+      "fix": "Trim command output (`| tail -50`, `| grep -m20 ERROR`, `--quiet`) or redirect it to a file and grep it.",
+      "wastedUsd": 0.299,
+      "pattern": "Bash: npm test"
+    },
+    {
+      "detector": "carry",
+      "sessionId": "demo-session",
+      "title": "mcp__postgres__query: select * from orders (13k tok) re-sent 61×",
+      "turns": 61,
+      "wastedTokens": 732000,
+      "toolCallIds": [
+        "toolu_demo-session_5"
+      ],
+      "fix": "Ask the MCP tool for a narrower result (filters, limits, fields).",
+      "wastedUsd": 0.1464,
+      "pattern": "mcp__postgres__query"
+    },
+    {
+      "detector": "huge-output",
+      "sessionId": "demo-session",
+      "title": "Bash: npm test returned 24k tokens in one result",
+      "wastedTokens": 24000,
+      "toolCallIds": [
+        "toolu_demo-session_1"
+      ],
+      "fix": "Use quiet/summary flags, paginate, or filter before the output reaches the agent.",
+      "wastedUsd": 0.12,
+      "pattern": "Bash: npm test"
+    },
+    {
+      "detector": "huge-output",
+      "sessionId": "demo-session",
+      "title": "mcp__postgres__query: select * from orders returned 13k tokens in one result",
+      "wastedTokens": 13000,
+      "toolCallIds": [
+        "toolu_demo-session_5"
+      ],
+      "fix": "Use quiet/summary flags, paginate, or filter before the output reaches the agent.",
+      "wastedUsd": 0.065,
+      "pattern": "mcp__postgres__query"
+    },
+    {
+      "detector": "reread",
+      "sessionId": "demo-session",
+      "title": "Read: /home/dev/shop-api/src/checkout/cart.service.ts read again unchanged (5k tok)",
+      "wastedTokens": 283500,
+      "toolCallIds": [
+        "toolu_demo-session_2",
+        "toolu_demo-session_4"
+      ],
+      "fix": "The file is still in context; refer back to it, or note the needed lines instead of re-reading.",
+      "wastedUsd": 0.0567,
+      "pattern": "Read: cart.service.ts"
+    },
+    {
+      "detector": "carry",
+      "sessionId": "demo-session",
+      "title": "Read: /home/dev/shop-api/src/checkout/cart.service.ts (5k tok) re-sent 64×",
+      "turns": 64,
+      "wastedTokens": 224000,
+      "toolCallIds": [
+        "toolu_demo-session_2"
+      ],
+      "fix": "Read only the needed range (offset/limit) or search with Grep first.",
+      "wastedUsd": 0.0448,
+      "pattern": "Read: cart.service.ts"
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "Bash: npm test",
+      "detectors": [
+        "carry",
+        "huge-output"
+      ],
+      "findings": 2,
+      "sessions": 1,
+      "wastedTokens": 1519000,
+      "fix": "Trim command output (`| tail -50`, `| grep -m20 ERROR`, `--quiet`) or redirect it to a file and grep it.",
+      "wastedUsd": 0.419
+    },
+    {
+      "pattern": "mcp__postgres__query",
+      "detectors": [
+        "carry",
+        "huge-output"
+      ],
+      "findings": 2,
+      "sessions": 1,
+      "wastedTokens": 745000,
+      "fix": "Ask the MCP tool for a narrower result (filters, limits, fields).",
+      "wastedUsd": 0.2114
+    },
+    {
+      "pattern": "Read: cart.service.ts",
+      "detectors": [
+        "carry",
+        "reread"
+      ],
+      "findings": 2,
+      "sessions": 1,
+      "wastedTokens": 507500,
+      "fix": "The file is still in context; refer back to it, or note the needed lines instead of re-reading.",
+      "wastedUsd": 0.1015
+    }
+  ],
+  "totals": {
+    "sessions": 1,
+    "totalTokens": 3280440,
+    "wastedTokens": 2771500,
+    "wasteRatio": 0.7475232356245531,
+    "unpricedSessions": 0,
+    "costUsd": 0.9791,
+    "wastedUsd": 0.7319
+  }
+}

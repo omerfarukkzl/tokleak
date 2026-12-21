@@ -16,6 +16,8 @@ Usage
   npx tokleak guard install      warn before a prompt re-writes an expired cache (Claude Code)
   npx tokleak statusline         status line: context, cache time left, cost (Claude Code)
   npx tokleak gain               what the guards saved, and before vs after install
+  npx tokleak usage              5-hour window and 7-day usage, cache time left (--json for UIs)
+  npx tokleak config get|set     read or change guard thresholds and the plan setting
 
 Options
   --all              analyze every project, not just the current directory
@@ -121,7 +123,7 @@ export async function main(argv = process.argv.slice(2), io: Io = defaultIo()): 
     ...(values.detectors ? { detectors: values.detectors.split(',').map((s) => s.trim()) } : {}),
   });
 
-  if (values.json) io.out(`${JSON.stringify({ version: VERSION, ...report }, null, 2)}\n`);
+  if (values.json) io.out(`${JSON.stringify({ schema: 1, version: VERSION, ...report }, null, 2)}\n`);
   else {
     io.out(
       renderTerminal(report, {

@@ -84,10 +84,17 @@ npx tokleak --redact --json    # shareable, machine-readable
 ```
 
 All options, the library API and how the numbers are estimated: [docs/USAGE.md](docs/USAGE.md).
+Building a UI? `tokleak usage --json`, `config get --json` and `guard status --json` are documented
+in [docs/JSON.md](docs/JSON.md).
 
 > [!TIP]
 > Guards run as hooks. Install globally (`npm i -g tokleak`, then `tokleak guard install`) and each
 > hook takes about 0.1 s instead of 0.8 s through `npx`.
+
+## macOS menu bar app
+
+A menu bar app shows the current 5-hour window's cost, how long the prompt cache stays warm, and guard
+switches. Optional real plan limits, off by default. See [apps/macos](apps/macos/README.md).
 
 ## Supported agents
 
@@ -99,7 +106,8 @@ All options, the library API and how the numbers are estimated: [docs/USAGE.md](
 
 ## Privacy
 
-tokleak reads files on your machine and makes no network requests. Reports contain paths and
+The CLI reads files on your machine and makes no network requests. (The macOS app makes one
+request to Anthropic only if you turn on live plan limits.) Reports contain paths and
 commands from your sessions, so use `--redact` before sharing. Settings are only changed by
 `guard install` and `doctor --apply`, always with a backup.
 

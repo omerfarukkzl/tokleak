@@ -1,0 +1,42 @@
+{
+  "version": "0.7.0",
+  "schema": 1,
+  "now": "2026-12-01T10:05:00.000Z",
+  "window": {
+    "start": "2026-12-01T10:00:00.000Z",
+    "end": "2026-12-01T15:00:00.000Z",
+    "tokens": {
+      "input": 670,
+      "output": 3350,
+      "cacheRead": 3223475,
+      "cacheWrite": 52945
+    },
+    "costUsd": 0.9791,
+    "requests": 67
+  },
+  "week": {
+    "start": "2026-11-24T10:05:00.000Z",
+    "tokens": {
+      "input": 670,
+      "output": 3350,
+      "cacheRead": 3223475,
+      "cacheWrite": 52945
+    },
+    "costUsd": 0.9791,
+    "requests": 67
+  },
+  "latest": {
+    "sessionId": "demo-session",
+    "project": "shop-api",
+    "lastResponseAt": "2026-12-01T10:02:20.000Z",
+    "ttl": "1h",
+    "expiresAt": "2026-12-01T11:02:20.000Z",
+    "cacheSecondsLeft": 3440,
+    "contextTokens": 54005
+  },
+  "plan": {
+    "id": "none",
+    "budgetUsd": 0,
+    "windowPercent": null
+  }
+}

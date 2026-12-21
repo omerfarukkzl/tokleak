@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { main, parseDuration, VERSION, type Io } from '../src/cli';
 import { ClaudeLog } from './helpers/claudeLog';
 import { CodexLog } from './helpers/codexLog';
@@ -178,5 +178,72 @@ describe('redact', () => {
     expect(c.io.stdout).not.toContain('alice');
     expect(c.io.stdout).not.toContain('sk-secret');
     expect(c.io.stdout).not.toContain('sk-live-secret');
+  });
+});
+
+describe('JSON for UIs', () => {
+  const env = { now: process.env.TOKLEAK_NOW, home: process.env.TOKLEAK_HOME };
+  beforeAll(() => {
+    process.env.TOKLEAK_HOME = mkdtempSync(join(tmpdir(), 'tokleak-home-'));
+    // ClaudeLog writes messages at 2026-12-01T10:00:0n; "now" is ten minutes later.
+    process.env.TOKLEAK_NOW = '2026-12-01T10:10:00.000Z';
+  });
+  afterAll(() => {
+    for (const [k, v] of [['TOKLEAK_NOW', env.now], ['TOKLEAK_HOME', env.home]] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+
+  it('usage --json reports the open window and the latest session', async () => {
+    const { root } = new ClaudeLog('u-1', '/work/usage').turns(3).write();
+    const c = capture();
+    expect(await main(['usage', '--json', '--claude-dir', root], c.handle)).toBe(0);
+    const out = JSON.parse(c.io.stdout);
+    expect(out.schema).toBe(1);
+    expect(out.version).toBe(VERSION);
+    expect(out.window.requests).toBe(3);
+    expect(out.window.start).toBe('2026-12-01T10:00:00.000Z');
+    expect(['5m', '1h']).toContain(out.latest.ttl);
+    expect(out.latest.sessionId).toBe('u-1');
+    expect(out.latest.project).toBe('usage');
+  });
+
+  it('usage --json on an empty Claude dir', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'tokleak-empty-'));
+    const c = capture();
+    expect(await main(['usage', '--json', '--claude-dir', root], c.handle)).toBe(0);
+    const out = JSON.parse(c.io.stdout);
+    expect(out.window).toBeNull();
+    expect(out.latest).toBeNull();
+    expect(out.week.requests).toBe(0);
+  });
+
+  it('usage --json skips a broken line', async () => {
+    const { root } = new ClaudeLog('u-2', '/work/broken').turns(1).raw('{"type":"assistant", not json').turns(1).write();
+    const c = capture();
+    expect(await main(['usage', '--json', '--claude-dir', root], c.handle)).toBe(0);
+    expect(JSON.parse(c.io.stdout).window.requests).toBe(2);
+  });
+
+  it('guard status --json', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'tokleak-claude-'));
+    const c = capture();
+    expect(await main(['guard', 'status', '--json', '--claude-dir', root], c.handle)).toBe(0);
+    const out = JSON.parse(c.io.stdout);
+    expect(out.schema).toBe(1);
+    expect(Array.isArray(out.user.hooks)).toBe(true);
+    expect(out.config.guards.trim.minTokens).toBe(4000);
+    expect(out.interventions).toBe(0);
+  });
+
+  it('report and gain JSON carry the schema', async () => {
+    const { root } = wasteful().write();
+    const a = capture();
+    await main(['--claude-dir', root, '--all', '--since', '3650d', '--json'], a.handle);
+    expect(JSON.parse(a.io.stdout).schema).toBe(1);
+    const b = capture();
+    await main(['gain', '--json', '--claude-dir', root], b.handle);
+    expect(JSON.parse(b.io.stdout).schema).toBe(1);
   });
 });

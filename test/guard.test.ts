@@ -114,11 +114,11 @@ describe('resume guard (G1)', () => {
 
   it('is off when disabled in config and uses the token threshold for unknown models', async () => {
     const { file, lastMs } = bigSession();
-    await saveConfig({ guards: { ...DEFAULT_CONFIG.guards, resume: { enabled: false, minUsd: 1, minTokens: 150_000 } } }, home);
+    await saveConfig({ ...DEFAULT_CONFIG, guards: { ...DEFAULT_CONFIG.guards, resume: { enabled: false, minUsd: 1, minTokens: 150_000 } } }, home);
     expect(await runHook('user-prompt-submit', prompt(file), { home, now: lastMs + 5 * 3600_000 })).toBeUndefined();
     expect((await loadConfig(home)).guards.resume.enabled).toBe(false);
 
-    await saveConfig({ guards: { ...DEFAULT_CONFIG.guards, resume: { enabled: true, minUsd: 1, minTokens: 150_000 } } }, home);
+    await saveConfig({ ...DEFAULT_CONFIG, guards: { ...DEFAULT_CONFIG.guards, resume: { enabled: true, minUsd: 1, minTokens: 150_000 } } }, home);
     const log = new ClaudeLog('u1', '/work/u', 'local-model');
     log.ttl = '1h';
     log.user('a').assistant({ cacheRead: 160_000 });

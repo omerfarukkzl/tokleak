@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
-import { claudeHome } from './adapters/claude';
+import { claudeHome, discoverClaudeSessions, parseClaudeSession } from './adapters/claude';
 import { codexHome } from './adapters/codex';
 import { analyze } from './analyze';
 import type { Io } from './cli';
@@ -11,11 +11,16 @@ import { compareWindows, guardGains, installedAt, renderGain, type GainReport } 
 import { fmtTokens } from './detectors/types';
 import { readStdinJson, runHookSafely } from './guard/hook';
 import { defaultBaseCommand, guardStatus, installGuards, settingsPath, uninstallGuards } from './guard/install';
-import { BackupSet, loadConfig, readEvents, tokleakHome, undoLatest } from './guard/store';
+import { BackupSet, loadConfig, readEvents, saveConfig, tokleakHome, undoLatest } from './guard/store';
+import { readSessionTail } from './guard/tail';
+import { CONFIG_KEYS, setConfigValue } from './config';
 import { loadSessions } from './load';
 import { renderStatusline } from './statusline';
+import { buildUsageFromPoints, dedupeSummaries, usagePoints } from './usage';
+import { cachedSummaries } from './usageCache';
+import { createHash } from 'node:crypto';
 
-export const SUBCOMMANDS = ['hook', 'statusline', 'guard', 'doctor', 'gain'] as const;
+export const SUBCOMMANDS = ['hook', 'statusline', 'guard', 'doctor', 'gain', 'config', 'usage'] as const;
 
 const GUARD_HELP = `Usage
   tokleak guard install [--project] [--statusline] [--command <cmd>]
@@ -71,6 +76,10 @@ export async function runSubcommand(cmd: string, argv: string[], io: Io): Promis
       return doctorCmd(argv, io);
     case 'gain':
       return gainCmd(argv, io);
+    case 'config':
+      return configCmd(argv, io);
+    case 'usage':
+      return usageCmd(argv, io);
     default:
       throw new Error(`Unknown command: ${cmd}`);
   }
@@ -105,6 +114,7 @@ async function guardCmd(argv: string[], io: Io): Promise<number> {
       statusline: { type: 'boolean', default: false },
       command: { type: 'string' },
       'claude-dir': { type: 'string' },
+      json: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -133,6 +143,12 @@ async function guardCmd(argv: string[], io: Io): Promise<number> {
   }
   if (action === 'status') {
     const config = await loadConfig();
+    if (values.json) {
+      const user = await guardStatus(settingsPath('user', claudeDir, io.cwd));
+      const interventions = (await readEvents()).length;
+      io.out(`${JSON.stringify({ schema: 1, version: VERSION, user, config, interventions }, null, 2)}\n`);
+      return 0;
+    }
     for (const scope of ['user', 'project'] as const) {
       const s = await guardStatus(settingsPath(scope, claudeDir, io.cwd));
       const hooks = s.hooks.length ? `hooks: ${s.hooks.join(', ')}` : 'no tokleak hooks';
@@ -261,7 +277,119 @@ async function gainCmd(argv: string[], io: Io): Promise<number> {
     report.guards = guardGains(events.filter((e) => Date.parse(e.ts) >= installed - windowMs), sessions);
     report.comparison = compareWindows(sessions, installed, windowMs);
   }
-  if (values.json) io.out(`${JSON.stringify({ version: VERSION, ...report }, null, 2)}\n`);
+  if (values.json) io.out(`${JSON.stringify({ schema: 1, version: VERSION, ...report }, null, 2)}\n`);
   else io.out(renderGain(report, now));
+  return 0;
+}
+
+const CONFIG_HELP = `Usage
+  tokleak config get [--json]
+  tokleak config set <key> <value>
+
+Reads or changes ~/.tokleak/config.json. Keys:
+${CONFIG_KEYS.map((k) => `  ${k}`).join('\n')}
+`;
+
+async function configCmd(argv: string[], io: Io): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: { json: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h', default: false } },
+  });
+  const [action, key, value] = positionals;
+  if (values.help || !action) {
+    io.out(CONFIG_HELP);
+    return 0;
+  }
+  const config = await loadConfig();
+  if (action === 'get') {
+    io.out(values.json ? `${JSON.stringify({ schema: 1, version: VERSION, config }, null, 2)}\n` : `${JSON.stringify(config, null, 2)}\n`);
+    return 0;
+  }
+  if (action === 'set') {
+    if (key === undefined || value === undefined) {
+      io.err('Usage: tokleak config set <key> <value>\n');
+      return 1;
+    }
+    let next;
+    try {
+      next = setConfigValue(config, key, value);
+    } catch (e) {
+      io.err(`${e instanceof Error ? e.message : String(e)}\n`);
+      return 1;
+    }
+    await saveConfig(next);
+    io.out(`${key} = ${value}\n`);
+    return 0;
+  }
+  io.err(`Unknown config action: ${action} (use get or set)\n`);
+  return 1;
+}
+
+const USAGE_HELP = `Usage
+  tokleak usage [--json] [--claude-dir <dir>]
+
+Claude Code usage in the current 5-hour window and the last 7 days (all projects, subagents
+included), and how long the latest session's prompt cache stays warm. An estimate from local
+transcripts, for UIs such as the macOS menu bar app. See docs/JSON.md.
+`;
+
+/** "Now" for usage: TOKLEAK_NOW (ISO or ms) lets tests pin the clock. */
+function usageNow(): number {
+  const v = process.env.TOKLEAK_NOW;
+  if (!v) return Date.now();
+  const n = /^\d+$/.test(v) ? Number(v) : Date.parse(v);
+  return Number.isFinite(n) ? n : Date.now();
+}
+
+async function usageCmd(argv: string[], io: Io): Promise<number> {
+  const { values } = parseArgs({
+    args: argv,
+    allowPositionals: false,
+    options: {
+      json: { type: 'boolean', default: false },
+      'claude-dir': { type: 'string' },
+      help: { type: 'boolean', short: 'h', default: false },
+    },
+  });
+  if (values.help) {
+    io.out(USAGE_HELP);
+    return 0;
+  }
+  const now = usageNow();
+  const claudeDir = values['claude-dir'] ?? claudeHome();
+  const files = await discoverClaudeSessions(claudeDir, { sinceMs: now - 7 * 86_400_000 });
+  // One cache per Claude dir, so tests and other dirs never share entries.
+  const cacheFile = join(tokleakHome(), 'cache', `usage-${createHash('sha1').update(claudeDir).digest('hex').slice(0, 12)}.json`);
+  const summaries = await cachedSummaries(files, cacheFile, async (file, parentId) => {
+    const s = await parseClaudeSession(file, parentId);
+    return {
+      sessionId: s.id,
+      ...(s.startedAt ? { startedAt: s.startedAt } : {}),
+      ...(s.project ? { project: s.project } : {}),
+      points: usagePoints([s]),
+    };
+  });
+  let latest: Parameters<typeof buildUsageFromPoints>[1] = null;
+  const mains = files.filter((f) => !f.parentId).sort((a, b) => b.mtimeMs - a.mtimeMs);
+  for (const f of mains) {
+    const tail = await readSessionTail(f.file).catch(() => undefined);
+    const s = summaries.get(f.file);
+    if (tail && s) {
+      latest = { sessionId: s.sessionId, ...(s.project ? { project: s.project } : {}), tail };
+      break;
+    }
+  }
+  const points = dedupeSummaries([...summaries.values()]);
+  const report = buildUsageFromPoints(points, latest, (await loadConfig()).plan, now);
+  if (values.json) {
+    io.out(`${JSON.stringify({ version: VERSION, ...report }, null, 2)}\n`);
+    return 0;
+  }
+  const w = report.window;
+  io.out(w ? `5h window ${w.start.slice(11, 16)}–${w.end.slice(11, 16)} UTC: $${w.costUsd.toFixed(2)} (${w.requests} requests)\n` : 'No open 5-hour window.\n');
+  io.out(`Last 7 days: $${report.week.costUsd.toFixed(2)} (${report.week.requests} requests)\n`);
+  const l = report.latest;
+  if (l) io.out(`Latest session cache: ${l.cacheSecondsLeft > 0 ? `${Math.ceil(l.cacheSecondsLeft / 60)}m left (${l.ttl})` : 'expired'}\n`);
   return 0;
 }
