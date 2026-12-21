@@ -56,3 +56,40 @@ describe('cachedSummaries', () => {
     expect(out.get('/p/a.jsonl')?.points[0]?.at).toBe(5);
   });
 });
+
+describe('cachedSummaries progress and size', () => {
+  it('keeps what it parsed when a run is cut short', async () => {
+    const cacheFile = join(mkdtempSync(join(tmpdir(), 'tokleak-uc-')), 'usage-cache.json');
+    const files: SessionFile[] = [1, 2, 3].map((n) => ({ file: `/p/${n}.jsonl`, mtimeMs: n }));
+    await expect(
+      cachedSummaries(files, cacheFile, async (f) => {
+        if (f === '/p/3.jsonl') throw new Error('killed');
+        return summary(f, 1);
+      }, { flushMs: 0 }),
+    ).rejects.toThrow('killed');
+    const parsed: string[] = [];
+    await cachedSummaries(files, cacheFile, async (f) => {
+      parsed.push(f);
+      return summary(f, 1);
+    });
+    expect(parsed).toEqual(['/p/3.jsonl']);
+  });
+
+  it('re-parses a file whose size changed at the same mtime', async () => {
+    const cacheFile = join(mkdtempSync(join(tmpdir(), 'tokleak-uc-')), 'usage-cache.json');
+    await cachedSummaries([{ file: '/p/a.jsonl', mtimeMs: 1, size: 10 }], cacheFile, async (f) => summary(f, 1));
+    const parsed: string[] = [];
+    await cachedSummaries([{ file: '/p/a.jsonl', mtimeMs: 1, size: 20 }], cacheFile, async (f) => {
+      parsed.push(f);
+      return summary(f, 1);
+    });
+    expect(parsed).toEqual(['/p/a.jsonl']);
+  });
+
+  it('writes the cache without indentation', async () => {
+    const cacheFile = join(mkdtempSync(join(tmpdir(), 'tokleak-uc-')), 'usage-cache.json');
+    await cachedSummaries([{ file: '/p/a.jsonl', mtimeMs: 1 }], cacheFile, async (f) => summary(f, 1));
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync(cacheFile, 'utf8')).not.toContain('\n  ');
+  });
+});

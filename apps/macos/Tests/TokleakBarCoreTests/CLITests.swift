@@ -33,6 +33,23 @@ final class CLITests: XCTestCase {
         XCTAssertEqual(p.tokleak, "/custom/tokleak")
     }
 
+    func testMissingExecutableLeavesNoReaderBehind() async throws {
+        // A stale path (nvm switch, uninstall) is retried every minute; blocked pipe readers would pile up
+        // until the global queue starves and the app hangs.
+        let r = ProcessRunner()
+        for _ in 0..<80 {
+            do { _ = try await r.run(["/nonexistent/tokleak-\(UUID().uuidString)"], timeout: 2); XCTFail("should throw") }
+            catch { XCTAssertEqual(error as? CLIError, .notFound) }
+        }
+        let done = expectation(description: "a normal run still completes")
+        Task {
+            let out = try await r.run(["/bin/echo", "ok"], timeout: 3)
+            XCTAssertEqual(String(decoding: out, as: UTF8.self), "ok\n")
+            done.fulfill()
+        }
+        await fulfillment(of: [done], timeout: 6)
+    }
+
     func testResolverKeepsToolsFoundWhenAnotherIsMissing() async throws {
         // `command -v a b c` exits 1 when any one is missing; the ones found must still count.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tokleak-resolve-\(UUID().uuidString)")

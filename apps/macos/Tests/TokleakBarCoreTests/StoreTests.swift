@@ -72,6 +72,14 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(store.guards?.installed, false)
     }
 
+    func testNotFoundAsksTheAppToLookAgain() async throws {
+        let store = Store(client: FakeClient(usage: .failure(CLIError.notFound)), clock: TestClock())
+        var asked = 0
+        store.onNotFound = { asked += 1 }
+        await store.refreshLabel()
+        XCTAssertEqual(asked, 1)
+    }
+
     func testToggleGuardCallsConfigSet() async throws {
         let client = FakeClient(usage: .success(try usageFixture()))
         let store = Store(client: client, clock: TestClock())

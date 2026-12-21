@@ -34,9 +34,9 @@ To start it at login, add it under System Settings → General → Login Items.
 - **Popover:** window and 7-day cost, the last 24 hours' cost and avoidable share, the top waste
   patterns, what the guards saved, guard switches and thresholds, and a button that opens the full
   report in Terminal.
-- **Settings:** the path to `tokleak` if it is not found on your login shell's PATH, your plan and an
-  optional 5-hour budget (Anthropic does not publish plan limits, so a percentage needs a budget you
-  choose), and live limits.
+- **Settings:** the path to `tokleak` if the app cannot find it (it checks your login and interactive
+  shell, nvm, volta and Homebrew), an optional 5-hour budget (Anthropic does not publish plan limits
+  in dollars, so a percentage needs a budget you choose), and live limits.
 
 Guard changes are written with `tokleak config set` and apply to new Claude Code sessions.
 

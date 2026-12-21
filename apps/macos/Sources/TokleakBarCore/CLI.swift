@@ -36,13 +36,8 @@ public struct ProcessRunner: CommandRunner {
         return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Data, Error>) in
             let state = RunState()
             let group = DispatchGroup()
-            group.enter()
-            DispatchQueue.global().async { state.stdout = out.fileHandleForReading.readDataToEndOfFile(); group.leave() }
-            group.enter()
-            DispatchQueue.global().async { state.stderr = err.fileHandleForReading.readDataToEndOfFile(); group.leave() }
             p.terminationHandler = { proc in
                 group.notify(queue: .global()) {
-                    if state.timedOut { return }
                     guard state.finish() else { return }
                     if proc.terminationStatus == 0 {
                         cont.resume(returning: state.stdout)
@@ -52,16 +47,25 @@ public struct ProcessRunner: CommandRunner {
                     }
                 }
             }
+            // Enter before run() so a fast exit cannot notify before the readers are counted.
+            group.enter()
+            group.enter()
             do {
                 try p.run()
             } catch {
+                // Nothing was started: don't leave readers blocked on pipes nobody will close.
+                group.leave()
+                group.leave()
+                try? out.fileHandleForWriting.close()
+                try? err.fileHandleForWriting.close()
                 _ = state.finish()
                 cont.resume(throwing: CLIError.notFound)
                 return
             }
+            DispatchQueue.global().async { state.stdout = out.fileHandleForReading.readDataToEndOfFile(); group.leave() }
+            DispatchQueue.global().async { state.stderr = err.fileHandleForReading.readDataToEndOfFile(); group.leave() }
             DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
                 guard p.isRunning, state.finish() else { return }
-                state.timedOut = true
                 p.terminate()
                 cont.resume(throwing: CLIError.timeout)
             }
@@ -73,7 +77,6 @@ public struct ProcessRunner: CommandRunner {
 private final class RunState: @unchecked Sendable {
     private let lock = NSLock()
     private var done = false
-    var timedOut = false
     /// Each written by one reader before the group is notified, read after.
     var stdout = Data()
     var stderr = Data()

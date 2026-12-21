@@ -9,6 +9,8 @@ const WINDOW_MS = 5 * HOUR;
 const WEEK_MS = 7 * 24 * HOUR;
 
 export interface UsagePoint {
+  /** The API message id; the same request can be carried in a resumed or forked transcript. */
+  id?: string;
   at: number;
   model: string;
   usage: Usage;
@@ -71,7 +73,24 @@ export function usagePoints(sessions: Session[]): UsagePoint[] {
     for (const r of s.requests) {
       if (r.duplicate || !r.timestamp) continue;
       const at = Date.parse(r.timestamp);
-      if (Number.isFinite(at)) out.push({ at, model: r.model, usage: r.usage });
+      if (Number.isFinite(at)) out.push({ id: r.id, at, model: r.model, usage: r.usage });
+    }
+  }
+  return out;
+}
+
+/** All points, each request once: the earliest-started transcript keeps it, like markDuplicates. */
+export function dedupeSummaries(summaries: { startedAt?: string; points: UsagePoint[] }[]): UsagePoint[] {
+  const order = [...summaries].sort((a, b) => (a.startedAt ?? '').localeCompare(b.startedAt ?? ''));
+  const seen = new Set<string>();
+  const out: UsagePoint[] = [];
+  for (const s of order) {
+    for (const p of s.points) {
+      if (p.id) {
+        if (seen.has(p.id)) continue;
+        seen.add(p.id);
+      }
+      out.push(p);
     }
   }
   return out;
@@ -109,8 +128,8 @@ export function buildUsageFromPoints(
   const week = { start: new Date(weekStart).toISOString(), ...totals(points.filter((p) => p.at >= weekStart && p.at <= now), prices) };
 
   let latestOut: UsageReport['latest'] = null;
-  if (latest) {
-    const last = Date.parse(latest.tail.lastResponseAt);
+  const last = latest ? Date.parse(latest.tail.lastResponseAt) : NaN;
+  if (latest && Number.isFinite(last)) {
     const ttlMs = latest.tail.ttl === '1h' ? HOUR : 5 * 60_000;
     latestOut = {
       sessionId: latest.sessionId,

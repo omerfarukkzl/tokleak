@@ -80,6 +80,9 @@ struct LimitsSection: View {
                 Meter(title: "5h", percent: live.fiveHourPercent, detail: "resets \(time(live.fiveHourResetsAt))")
                 Meter(title: "7d", percent: live.weeklyPercent, detail: "resets \(day(live.weeklyResetsAt))")
             } else if let u = store.usage {
+                if let e = store.liveError {
+                    Text(e).font(.caption).foregroundStyle(.orange)
+                }
                 Text("Usage (estimate)").font(.caption).foregroundStyle(.secondary)
                 if let w = u.window {
                     if let p = u.plan.windowPercent {

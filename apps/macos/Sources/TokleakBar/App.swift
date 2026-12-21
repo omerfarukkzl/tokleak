@@ -52,6 +52,9 @@ final class AppModel: ObservableObject {
         NSApplication.shared.setActivationPolicy(.accessory)
         let placeholder = TokleakCLI(paths: ToolPaths(tokleak: nil, node: nil, npx: nil), runner: ProcessRunner(), pinnedVersion: Self.pinnedVersion)
         store = Store(client: placeholder)
+        store.onNotFound = { [weak self] in
+            Task { @MainActor in await self?.lookAgain() }
+        }
         applyLiveLimits()
         observeSleep()
         Task { await self.resolvePaths() }
@@ -66,6 +69,20 @@ final class AppModel: ObservableObject {
             NSLog("tokleak: %@ (tokleak=%@, node=%@)", error, resolved.tokleak ?? "-", resolved.node ?? "-")
         }
         startTimers()
+    }
+
+    private var lookingAgain = false
+
+    /// tokleak vanished (nvm switch, uninstall): resolve the paths again, at most once per backoff.
+    func lookAgain() async {
+        guard !lookingAgain else { return }
+        lookingAgain = true
+        defer { lookingAgain = false }
+        let resolved = await PathResolver(override: tokleakPath).resolve()
+        guard resolved != paths else { return }
+        paths = resolved
+        store.setClient(TokleakCLI(paths: resolved, runner: ProcessRunner(pathPrefix: resolved.folders), pinnedVersion: Self.pinnedVersion))
+        await store.refreshLabel()
     }
 
     func applyLiveLimits() {

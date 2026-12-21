@@ -22,6 +22,7 @@ export const encodeProjectDir = (cwd: string): string => cwd.replace(/[^a-zA-Z0-
 export interface SessionFile {
   file: string;
   mtimeMs: number;
+  size?: number;
   /** Which agent wrote the file; Claude Code when omitted. */
   agent?: AgentKind;
   parentId?: string;
@@ -51,7 +52,7 @@ export async function discoverClaudeSessions(root = claudeHome(), opts: Discover
   const add = async (file: string, parentId?: string) => {
     const s = await stat(file);
     if (opts.sinceMs && s.mtimeMs < opts.sinceMs) return;
-    out.push(parentId ? { file, mtimeMs: s.mtimeMs, parentId } : { file, mtimeMs: s.mtimeMs });
+    out.push(parentId ? { file, mtimeMs: s.mtimeMs, size: s.size, parentId } : { file, mtimeMs: s.mtimeMs, size: s.size });
   };
   for (const p of projects) {
     const dir = join(projectsDir, p);

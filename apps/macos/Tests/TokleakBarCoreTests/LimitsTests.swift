@@ -106,8 +106,25 @@ final class StoreLimitsTests: XCTestCase {
         store.limits = limits
         await store.refreshLabel()
         XCTAssertNil(store.live)
-        XCTAssertTrue(store.lastError?.contains("live limits unavailable") ?? false)
+        XCTAssertTrue(store.liveError?.contains("live limits unavailable") ?? false)
         XCTAssertEqual(store.label.text, "$1 · 58m")
+    }
+
+    func testLiveErrorStaysUntilAFetchSucceeds() async throws {
+        let limits = CountingLimits()
+        limits.result = .failure(LimitsError.unauthorized)
+        let clock = TestClock()
+        let store = Store(client: FakeClient(usage: .success(try usage())), clock: clock)
+        store.limits = limits
+        await store.refreshLabel()
+        clock.advance(30)
+        await store.refreshLabel() // CLI succeeds, live fetch skipped by the 5-min TTL
+        XCTAssertNotNil(store.liveError)
+        limits.result = CountingLimits().result
+        clock.advance(5 * 60)
+        await store.refreshLabel()
+        XCTAssertNil(store.liveError)
+        XCTAssertNotNil(store.live)
     }
 
     func testTurningOffClearsLive() async throws {

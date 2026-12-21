@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SessionTail } from '../src/guard/tail';
 import type { ModelRequest, Session, Usage } from '../src/model';
 import { PriceBook } from '../src/pricing';
-import { buildUsage, currentWindow, type UsagePoint } from '../src/usage';
+import { buildUsage, buildUsageFromPoints, currentWindow, dedupeSummaries, type UsagePoint } from '../src/usage';
 
 const prices = new PriceBook();
 const DAY0 = Date.UTC(2026, 11, 21, 0, 0, 0);
@@ -98,5 +98,27 @@ describe('buildUsage', () => {
     const r = buildUsage([s], null, { id: 'custom', budgetUsd: cost * 2 }, hm(12), prices);
     expect(r.plan.windowPercent).toBe(50);
     expect(buildUsage([s], null, { id: 'max5x', budgetUsd: 0 }, hm(12), prices).plan.windowPercent).toBeNull();
+  });
+});
+
+describe('usage edge cases from review', () => {
+  const p = (id: string, at: number) => ({ id, at, model: 'claude-opus-5-5', usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } });
+
+  it('counts a request carried in a resumed transcript once', () => {
+    const out = dedupeSummaries([
+      { startedAt: '2026-12-01T10:00:00Z', points: [p('m1', 1), p('m2', 2), p('m3', 3)] },
+      { startedAt: '2026-12-01T09:00:00Z', points: [p('m1', 1), p('m2', 2)] },
+    ]);
+    expect(out.map((x) => x.id).sort()).toEqual(['m1', 'm2', 'm3']);
+  });
+
+  it('drops latest when the last timestamp does not parse', () => {
+    const r = buildUsageFromPoints(
+      [],
+      { sessionId: 's', tail: { lastResponseAt: 'garbage', ttl: '5m', contextTokens: 10 } as never },
+      { id: 'none', budgetUsd: 0 },
+      Date.parse('2026-12-01T10:00:00Z'),
+    );
+    expect(r.latest).toBeNull();
   });
 });

@@ -16,7 +16,7 @@ import { readSessionTail } from './guard/tail';
 import { CONFIG_KEYS, setConfigValue } from './config';
 import { loadSessions } from './load';
 import { renderStatusline } from './statusline';
-import { buildUsageFromPoints, usagePoints } from './usage';
+import { buildUsageFromPoints, dedupeSummaries, usagePoints } from './usage';
 import { cachedSummaries } from './usageCache';
 import { createHash } from 'node:crypto';
 
@@ -363,7 +363,12 @@ async function usageCmd(argv: string[], io: Io): Promise<number> {
   const cacheFile = join(tokleakHome(), 'cache', `usage-${createHash('sha1').update(claudeDir).digest('hex').slice(0, 12)}.json`);
   const summaries = await cachedSummaries(files, cacheFile, async (file, parentId) => {
     const s = await parseClaudeSession(file, parentId);
-    return { sessionId: s.id, ...(s.project ? { project: s.project } : {}), points: usagePoints([s]) };
+    return {
+      sessionId: s.id,
+      ...(s.startedAt ? { startedAt: s.startedAt } : {}),
+      ...(s.project ? { project: s.project } : {}),
+      points: usagePoints([s]),
+    };
   });
   let latest: Parameters<typeof buildUsageFromPoints>[1] = null;
   const mains = files.filter((f) => !f.parentId).sort((a, b) => b.mtimeMs - a.mtimeMs);
@@ -375,7 +380,7 @@ async function usageCmd(argv: string[], io: Io): Promise<number> {
       break;
     }
   }
-  const points = [...summaries.values()].flatMap((s) => s.points);
+  const points = dedupeSummaries([...summaries.values()]);
   const report = buildUsageFromPoints(points, latest, (await loadConfig()).plan, now);
   if (values.json) {
     io.out(`${JSON.stringify({ version: VERSION, ...report }, null, 2)}\n`);

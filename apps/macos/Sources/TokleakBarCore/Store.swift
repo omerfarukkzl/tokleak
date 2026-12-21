@@ -31,6 +31,10 @@ public final class Store: ObservableObject {
     @Published public private(set) var report: WasteReport?
     @Published public internal(set) var live: LiveLimits?
     @Published public var lastError: String?
+    /// Why live limits are not shown; separate from `lastError` so a CLI success does not hide it.
+    @Published public private(set) var liveError: String?
+    /// Called when tokleak is not found, so the app can look for it again (nvm switch, reinstall).
+    public var onNotFound: (() -> Void)?
     /// The last refresh failed; the values shown are older.
     @Published public private(set) var isStale = false
     /// Bumped by the app's countdown timer so the label re-renders without calling the CLI.
@@ -42,7 +46,7 @@ public final class Store: ObservableObject {
     var liveFetchedAt: Date?
     /// Set only while the user has live limits turned on; nil means never ask Anthropic.
     public var limits: LimitsSource? {
-        didSet { if limits == nil { live = nil; liveFetchedAt = nil } }
+        didSet { if limits == nil { live = nil; liveFetchedAt = nil; liveError = nil } }
     }
     var blockedUntil: Date?
 
@@ -72,15 +76,16 @@ public final class Store: ObservableObject {
 
     /// At most once per 5 minutes. The app's timers stop while the screen sleeps, so this does too.
     func refreshLive() async {
-        guard let limits else { live = nil; return }
+        guard let limits else { live = nil; liveError = nil; return }
         if let at = liveFetchedAt, clock().timeIntervalSince(at) < Self.liveTTL { return }
         liveFetchedAt = clock()
         do {
             live = try await limits.fetch()
+            liveError = nil
         } catch {
             live = nil
             let reason = (error as? LimitsError)?.description ?? "request failed"
-            lastError = "live limits unavailable: \(reason)"
+            liveError = "live limits unavailable: \(reason)"
         }
     }
 
@@ -139,6 +144,7 @@ public final class Store: ObservableObject {
         case CLIError.notFound:
             lastError = "tokleak not found"
             blockedUntil = clock().addingTimeInterval(Self.notFoundBackoff)
+            onNotFound?()
         case CLIError.timeout:
             lastError = "tokleak took too long"
         case let CLIError.failed(_, stderr):

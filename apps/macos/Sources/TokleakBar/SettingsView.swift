@@ -6,8 +6,6 @@ struct SettingsView: View {
     @ObservedObject var store: Store
     @State private var budget = ""
 
-    private let plans = [("none", "Not set"), ("pro", "Pro"), ("max5x", "Max 5x"), ("max20x", "Max 20x"), ("custom", "Custom budget")]
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("tokleak path").font(.caption).foregroundStyle(.secondary)
@@ -19,19 +17,17 @@ struct SettingsView: View {
                 .font(.caption).foregroundStyle(.secondary)
 
             Divider()
-            Text("Plan").font(.caption).foregroundStyle(.secondary)
-            Picker("", selection: Binding(
-                get: { store.guards?.config.plan.id ?? "none" },
-                set: { id in Task { await store.setThreshold("plan.id", id) } }
-            )) {
-                ForEach(plans, id: \.0) { Text($0.1).tag($0.0) }
-            }
-            .labelsHidden()
+            Text("5-hour budget").font(.caption).foregroundStyle(.secondary)
             HStack {
                 Text("5-hour budget $").font(.caption)
-                TextField("0", text: $budget).frame(width: 70).onSubmit { Task { await store.setThreshold("plan.budgetUsd", budget) } }
+                TextField("0", text: $budget).frame(width: 70).onSubmit {
+                    Task {
+                        await store.setThreshold("plan.budgetUsd", budget.isEmpty ? "0" : budget)
+                        await store.setThreshold("plan.id", (Double(budget) ?? 0) > 0 ? "custom" : "none")
+                    }
+                }
             }
-            Text("Anthropic does not publish plan limits. Enter your own budget to see a percentage.")
+            Text("Anthropic does not publish plan limits in dollars. Enter a budget you choose to see the window as a percentage, or turn on real plan limits below.")
                 .font(.caption).foregroundStyle(.secondary)
 
             Divider()
