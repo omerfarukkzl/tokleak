@@ -11,11 +11,12 @@ import { compareWindows, guardGains, installedAt, renderGain, type GainReport } 
 import { fmtTokens } from './detectors/types';
 import { readStdinJson, runHookSafely } from './guard/hook';
 import { defaultBaseCommand, guardStatus, installGuards, settingsPath, uninstallGuards } from './guard/install';
-import { BackupSet, loadConfig, readEvents, tokleakHome, undoLatest } from './guard/store';
+import { BackupSet, loadConfig, readEvents, saveConfig, tokleakHome, undoLatest } from './guard/store';
+import { CONFIG_KEYS, setConfigValue } from './config';
 import { loadSessions } from './load';
 import { renderStatusline } from './statusline';
 
-export const SUBCOMMANDS = ['hook', 'statusline', 'guard', 'doctor', 'gain'] as const;
+export const SUBCOMMANDS = ['hook', 'statusline', 'guard', 'doctor', 'gain', 'config'] as const;
 
 const GUARD_HELP = `Usage
   tokleak guard install [--project] [--statusline] [--command <cmd>]
@@ -71,6 +72,8 @@ export async function runSubcommand(cmd: string, argv: string[], io: Io): Promis
       return doctorCmd(argv, io);
     case 'gain':
       return gainCmd(argv, io);
+    case 'config':
+      return configCmd(argv, io);
     default:
       throw new Error(`Unknown command: ${cmd}`);
   }
@@ -264,4 +267,48 @@ async function gainCmd(argv: string[], io: Io): Promise<number> {
   if (values.json) io.out(`${JSON.stringify({ version: VERSION, ...report }, null, 2)}\n`);
   else io.out(renderGain(report, now));
   return 0;
+}
+
+const CONFIG_HELP = `Usage
+  tokleak config get [--json]
+  tokleak config set <key> <value>
+
+Reads or changes ~/.tokleak/config.json. Keys:
+${CONFIG_KEYS.map((k) => `  ${k}`).join('\n')}
+`;
+
+async function configCmd(argv: string[], io: Io): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: { json: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h', default: false } },
+  });
+  const [action, key, value] = positionals;
+  if (values.help || !action) {
+    io.out(CONFIG_HELP);
+    return 0;
+  }
+  const config = await loadConfig();
+  if (action === 'get') {
+    io.out(values.json ? `${JSON.stringify({ schema: 1, version: VERSION, config }, null, 2)}\n` : `${JSON.stringify(config, null, 2)}\n`);
+    return 0;
+  }
+  if (action === 'set') {
+    if (key === undefined || value === undefined) {
+      io.err('Usage: tokleak config set <key> <value>\n');
+      return 1;
+    }
+    let next;
+    try {
+      next = setConfigValue(config, key, value);
+    } catch (e) {
+      io.err(`${e instanceof Error ? e.message : String(e)}\n`);
+      return 1;
+    }
+    await saveConfig(next);
+    io.out(`${key} = ${value}\n`);
+    return 0;
+  }
+  io.err(`Unknown config action: ${action} (use get or set)\n`);
+  return 1;
 }

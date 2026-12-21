@@ -40,8 +40,18 @@ export interface RetryGuardConfig {
   failures: number;
 }
 
+export const PLAN_IDS = ['none', 'pro', 'max5x', 'max20x', 'custom'] as const;
+
+/** The user's subscription, for the plan-limit estimate. `budgetUsd` 0 means no percentage. */
+export interface PlanConfig {
+  id: (typeof PLAN_IDS)[number];
+  /** API-equivalent cost the user treats as a full 5-hour window (USD). */
+  budgetUsd: number;
+}
+
 export interface Config {
   guards: { resume: ResumeGuardConfig; trim: TrimGuardConfig; reread: RereadGuardConfig; retry: RetryGuardConfig };
+  plan: PlanConfig;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -51,6 +61,7 @@ export const DEFAULT_CONFIG: Config = {
     reread: { enabled: true, minTokens: 2000 },
     retry: { enabled: true, failures: 3 },
   },
+  plan: { id: 'none', budgetUsd: 0 },
 };
 
 type Obj = Record<string, unknown>;
@@ -85,6 +96,12 @@ function merge<T extends object>(defaults: T, raw: unknown): T {
   return out as T;
 }
 
+function loadPlan(raw: unknown): PlanConfig {
+  const p = merge(DEFAULT_CONFIG.plan, raw);
+  const id = (PLAN_IDS as readonly string[]).includes(p.id) ? p.id : DEFAULT_CONFIG.plan.id;
+  return { id, budgetUsd: Number.isFinite(p.budgetUsd) && p.budgetUsd >= 0 ? p.budgetUsd : 0 };
+}
+
 export async function loadConfig(home = tokleakHome()): Promise<Config> {
   const raw = (await readJson(join(home, 'config.json')).catch(() => undefined)) ?? {};
   const guards = isObj(raw.guards) ? raw.guards : {};
@@ -96,6 +113,7 @@ export async function loadConfig(home = tokleakHome()): Promise<Config> {
       reread: merge(d.reread, guards.reread),
       retry: merge(d.retry, guards.retry),
     },
+    plan: loadPlan(raw.plan),
   };
 }
 
